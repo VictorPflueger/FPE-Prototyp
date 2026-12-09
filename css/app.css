@@ -127,15 +127,11 @@ body[data-step="pruefen"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 @media (max-width: 999.98px), (max-height: 599.98px) {
   html { scroll-padding-bottom: 10rem; } /* a control that takes the focus scrolls clear of the bar (WCAG 2.4.11) */
   #move.vc-turn {
-    position: sticky;
-    bottom: 0;
-    z-index: var(--vc-z-sticky, 10);
     gap: var(--vc-space-2);
     padding-block: var(--vc-space-2) calc(var(--vc-space-2) + env(safe-area-inset-bottom, 0px));
   }
   #move .vc-turn__title { display: none; }
   #move .vc-turn__text { flex: 1 1 100%; min-width: 0; font-size: var(--vc-font-size-sm); }
-  #move-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   #move .move-actions { display: grid; flex: 1 1 100%; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--vc-space-2); }
   #move .move-actions:empty { display: none; }
   #move .vc-button { justify-content: center; min-width: 0; white-space: normal; text-align: center; }
@@ -145,3 +141,27 @@ body[data-step="pruefen"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 }
 /* The AI's draft holds a table: it scrolls inside its callout, never past the screen. */
 .vc-callout--ai .vc-callout__body { min-width: 0; }
+
+/* The bar is pinned only where there is height for it; at 400 % zoom or a phone on its side it scrolls with the
+   page, and so does the band (WCAG 1.4.10). */
+@media (min-height: 480px) and ((max-width: 999.98px) or (max-height: 599.98px)) {
+  #move.vc-turn { position: sticky; bottom: 0; z-index: var(--vc-z-sticky, 10); }
+}
+@media (max-height: 479.98px) {
+  .vc-header { position: static; }
+}
+/* On phones the band wraps to three rows: a control that takes the focus scrolls clear of it (WCAG 2.4.11). */
+@media (max-width: 999.98px) {
+  :root { --vc-scroll-offset: 9rem; }
+}
+/* Left and right exist only side by side, and on a short laptop screen the exhibits need the room. */
+@media (max-width: 999.98px), (max-height: 820px) {
+  .relation-sides { display: none; }
+}
+/* What the AI wrote is in the info colour, as in its callouts. */
+.findings thead th:last-child, .findings td:last-child { color: var(--vc-info-text); }
+
+/* Step 2: the two ways in one short row each, so the AI's draft, the proof, shows above the bar. */
+.compare--line .compare-col { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; column-gap: var(--vc-space-3); padding-block: var(--vc-space-2); }
+.compare--line .compare-h { grid-column: 1 / -1; }
+.compare--line .compare-v { font-size: var(--vc-font-size-xl); }

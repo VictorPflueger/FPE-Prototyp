@@ -20,7 +20,7 @@
   const FLAGGED = new Set(CHECK.findings.map((f) => f.train));
   const BASE = E.plan(D, { order: "receipt", way: "hand" });
   const byKey = new Map(D.trains.map((t) => [t.key, t]));
-  const trainName = (t) => E.name(D, t);
+  const trainName = (t) => E.name(D, t).replace(", ab ", ", ab\u00a0");
   const site = (k) => E.siteOf(D, k);
   // The example on step 2: the first train of the AI's order that carries goods for industry past all three
   // construction sites and has no flaw, so its draft shows the merge of three sites into one plan.
@@ -54,7 +54,7 @@
   // ---- key figures ----------------------------------------------------------------------------------------
   function figures() {
     const p = planNow();
-    const ontimeNote = S.released ? "gesendet und freigegeben" : S.way === "ai" ? "Prognose mit der KI" : S.order === "priority" ? "Prognose, nach Frist sortiert" : "Prognose, wie heute";
+    const ontimeNote = S.released ? (S.way === "ai" ? "vor der Frist angekommen" : "Prognose, Rest von Hand") : S.way === "ai" ? "Prognose mit der KI" : S.order === "priority" ? "Prognose, nach Frist sortiert" : "Prognose, wie heute";
     let clean = "0";
     let cleanNote = S.way ? "noch nicht geprüft" : "noch kein Entwurf";
     if (S.checked) {
@@ -86,7 +86,7 @@
       let was = value.querySelector(".vc-stat__was");
       if (mark && before !== undefined && (v.value !== first[id] || !UNDOABLE.has(id))) {
         if (!was) { was = document.createElement("s"); was.className = "vc-stat__was"; value.prepend(was); }
-        was.textContent = `${before} ${UNITS[id]}`;
+        was.innerHTML = `<span class="vc-visually-hidden">vorher </span>${esc(first[id])} ${esc(UNITS[id])}<span class="vc-visually-hidden">, jetzt</span>`;
       } else if (was && v.value === first[id] && UNDOABLE.has(id)) was.remove();
       if (window.Vici && window.Vici.figure) window.Vici.figure(el, v.value, { mark: !!mark && before !== undefined });
       else value.querySelector(".vc-stat__unit").previousSibling.textContent = v.value;
@@ -95,7 +95,7 @@
 
   // ---- small drawing helpers ------------------------------------------------------------------------------
   const icon = (name, extra = "") => `<span class="vc-icon vc-icon--${name}${extra}" aria-hidden="true"></span>`;
-  const count = (n, words, filter) => `<button type="button" class="vc-count" data-vc-open="trains" aria-haspopup="dialog" data-filter="${esc(filter)}">${n}&nbsp;${words}</button>`;
+  const count = (n, words, filter, label) => `<button type="button" class="vc-count" data-vc-open="trains" aria-haspopup="dialog" data-filter="${esc(filter)}"${label ? ` aria-label="${esc(label)}"` : ""}>${n}${words ? `&nbsp;${words}` : ""}</button>`;
   const runs = (n) => (n === 1 ? "Zugfahrt" : "Zugfahrten");
   const ai = (title, body) => `<div class="vc-callout vc-callout--ai"><span class="vc-callout__cell" aria-hidden="true">${icon("sparkle")}</span><div class="vc-callout__body"><p class="vc-callout__title">${title}</p>${body}</div></div>`;
   const pressLink = `<a href="${esc(D.press.url)}">Pressemitteilung von Die Güterbahnen und mofair, 9.12.2026</a>`;
@@ -126,19 +126,23 @@
   function corridorMap(mode) {
     return (w) => {
       const narrow = w < 600;
-      const L = 14, R = 14, h = 168;
+      const L = 14, R = 14, h = Math.round(Math.min(240, Math.max(narrow ? 184 : 168, w * 0.2)));
       const x = (f) => L + f * (w - L - R);
-      const yR = 62, yL = 124;
+      const yR = narrow ? 78 : Math.round(h * 0.37), yL = h - 44;
       const shownRight = narrow ? ["Köln", "Neuwied", "Kaub", "Wiesbaden"] : ["Köln", "Neuwied", "Oberlahnstein", "Rüdesheim", "Wiesbaden"];
       const shownLeft = narrow ? ["Remagen", "Mainz"] : ["Bonn", "Remagen", "Koblenz-Lützel", "Bingen", "Mainz"];
-      const anchor = (f, name) => (f === 0 || name === "Oberlahnstein" ? "start" : f === 1 ? "end" : "middle");
-      const label = (list, name, y, cls = "ax") => { const f = at(list, name); return `<text class="${cls}" x="${x(f) - (name === "Oberlahnstein" ? 2 : 0)}" y="${y}" text-anchor="${anchor(f, name)}">${esc(name)}</text>`; };
+      // Labels keep clear of the bridges: off to the side at both ends, and away from the Koblenz bridge.
+      const anchor = (f, name) => (f === 0 || name === "Oberlahnstein" ? "start" : f === 1 || name === "Koblenz-Lützel" ? "end" : "middle");
+      const shift = (f, name) => (f === 0 ? 6 : f === 1 ? -6 : name === "Oberlahnstein" ? 4 : name === "Koblenz-Lützel" ? -6 : 0);
+      const label = (list, name, y, cls = "ax halo") => { const f = at(list, name); return `<text class="${cls}" x="${x(f) + shift(f, name)}" y="${y}" text-anchor="${anchor(f, name)}">${esc(name)}</text>`; };
       const train = mode === "train";
-      const sites = D.sites.map((s) => {
+      const sites = D.sites.map((s, i) => {
         const a = x(at(RIGHT, s.from)), b = x(at(RIGHT, s.to));
         const cls = train ? "site site--rest" : "site";
+        // On a phone the three labels would run into each other: every other one sits a line higher.
+        const ly = yR - 16 - (narrow && i % 2 ? 18 : 0);
         return `<rect class="${cls}" x="${a}" y="${yR - 7}" width="${b - a}" height="14"/>` +
-          `<text class="lab${train ? " muted" : " pt"}" x="${(a + b) / 2}" y="${yR - 16}" text-anchor="middle">${SITE_WORDS[s.kind]}</text>`;
+          `<text class="lab${train ? " muted" : " pt"}" x="${(a + b) / 2}" y="${ly}" text-anchor="middle">${SITE_WORDS[s.kind]}</text>`;
       }).join("");
       // the bridges: Köln, Koblenz (Lützel to Oberlahnstein) and Mainz to Wiesbaden
       const bridges = `<line class="bridge" x1="${x(0)}" x2="${x(0)}" y1="${yR}" y2="${yL}"/><line class="bridge" x1="${x(at(LEFT, "Koblenz-Lützel"))}" x2="${x(at(RIGHT, "Oberlahnstein"))}" y1="${yL}" y2="${yR}"/><line class="bridge" x1="${x(1)}" x2="${x(1)}" y1="${yR}" y2="${yL}"/>`;
@@ -153,7 +157,7 @@
         words = `Karte des Mittelrheins: rechte Rheinstrecke oben, linke Rheinstrecke unten. Drei Baustellen auf der rechten Strecke: ${D.sites.map((s) => `zwischen ${s.from} und ${s.to} ${SITE_WORDS[s.kind]} ab ${E.dateShort(s.start)}`).join(", ")}.`;
       }
       return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(words)}">
-        <text class="lab muted" x="${x(0)}" y="${yR - 44}">Rechte Rheinstrecke</text>
+        <text class="lab muted" x="${x(0)}" y="${yR - (narrow ? 58 : 44)}">Rechte Rheinstrecke</text>
         <text class="lab muted" x="${x(0)}" y="${h - 6}">Linke Rheinstrecke</text>
         ${bridges}
         <line class="track" x1="${x(0)}" x2="${x(1)}" y1="${yR}" y2="${yR}"/>
@@ -168,20 +172,23 @@
   // ---- the end of the detour: diverted trains on one day ------------------------------------------------------
   function mergeStrip(marked) {
     return (w) => {
-      const h = 132, L = 14, R = 14, y = 70;
+      const big = w > 700;
+      const h = big ? 160 : 132, L = 14, R = 14, y = big ? 84 : 70;
       const x = (m) => L + (m / 1440) * (w - L - R);
       const list = DRAFTS.filter((d) => d.measures.some((m) => m.site === "A" && m.type === "Umleitung")).map((d) => ({ d, t: byKey.get(d.train), m: E.minutesOf(E.mergeTime(D, byKey.get(d.train), d)) }));
       const hits = new Set(marked ? CHECK.findings.filter((f) => f.rule === "headway").flatMap((f) => [f.train, f.other]) : []);
       const ticks = [0, 6, 12, 18, 24].map((hh) => `<line class="grid" x1="${x(hh * 60)}" x2="${x(hh * 60)}" y1="${y - 26}" y2="${y + 26}"/><text class="ax" x="${x(hh * 60)}" y="${y + 46}" text-anchor="${hh === 0 ? "start" : hh === 24 ? "end" : "middle"}">${String(hh).padStart(2, "0")}:00</text>`).join("");
+      const pairs = marked ? CHECK.findings.filter((f) => f.rule === "headway").map((f) => [list.find((r) => r.t.key === f.other), list.find((r) => r.t.key === f.train)]) : [];
+      const brackets = pairs.map(([a, b]) => `<path class="call" d="M${x(a.m) - 3},${y - 22} V${y - 28} H${x(b.m) + 3} V${y - 22}"/>`).join("");
       const marks = list.map((r) => `<rect class="${hits.has(r.t.key) ? "dot" : "dot-rest"}" x="${x(r.m) - 2}" y="${y - (hits.has(r.t.key) ? 16 : 12)}" width="${hits.has(r.t.key) ? 4 : 3}" height="${hits.has(r.t.key) ? 32 : 24}"/>`).join("");
       const words = marked
         ? `${list.length} umgeleitete Güterzüge am Ende der Umleitung in Koblenz-Lützel über einen Tag. Drei Paare folgen sich nach 1 bis 2 Minuten, mindestens 3 sind nötig.`
         : `${list.length} umgeleitete Güterzüge am Ende der Umleitung in Koblenz-Lützel über einen Tag, gleichmäßig verteilt.`;
       return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(words)}">
-        <text class="lab muted" x="${L}" y="16">Ankunft am Ende der Umleitung, Koblenz-Lützel</text>
+        <text class="lab muted" x="${L}" y="16">${w < 420 ? "Ankunft in Koblenz-Lützel" : marked ? "Regel Mindestzugfolgezeit: Ankunft am Ende der Umleitung" : "Ankunft am Ende der Umleitung, Koblenz-Lützel"}</text>
         <line class="track" x1="${L}" x2="${w - R}" y1="${y}" y2="${y}"/>
-        ${ticks}${marks}
-        ${marked ? `<text class="lab pt halo" x="${w - R}" y="${y - 32}" text-anchor="end">3 Paare zu dicht</text>` : ""}
+        ${ticks}${marks}${brackets}
+        ${marked ? `<text class="lab pt halo" x="${w - R}" y="${y - 36}" text-anchor="end">3 Paare zu dicht</text>` : ""}
       </svg>`;
     };
   }
@@ -190,23 +197,25 @@
   function deliveryChart(w) {
     const p = planNow();
     const until = "2027-02-08";
-    const h = 236, L = 40, R = w < 520 ? 16 : 132, T = 20, B = 34;
+    const h = Math.round(Math.min(400, Math.max(236, w * 0.36))), L = 40, R = w < 520 ? 16 : 132, T = 20, B = 34;
     const days = E.daysBetween(D.today, until);
     const x = (iso) => L + (E.daysBetween(D.today, iso) / days) * (w - L - R);
     const y = (v) => T + (1 - v / N) * (h - T - B);
-    const line = (rows) => E.curve(D, rows, until).map((c) => `${x(c.day)},${y(c.sent)}`).join(" ");
-    const due = E.curve(D, BASE.rows, until).map((c) => `${x(c.day)},${y(c.due)}`).join(" ");
+    // Each line stops the day after its last change, so the three do not run together along the top.
+    const upTo = (cs, key) => { const i = cs.findIndex((c) => c[key] === N); return i < 0 ? cs : cs.slice(0, Math.min(cs.length, i + 2)); };
+    const line = (rows) => upTo(E.curve(D, rows, until), "sent").map((c) => `${x(c.day)},${y(c.sent)}`).join(" ");
+    const lastDue = BASE.rows.map((r) => r.due).sort().pop();
+    const due = upTo(E.curve(D, BASE.rows, until), "due").map((c) => `${x(c.day)},${y(c.due)}`).join(" ");
     const same = (S.order || "receipt") === "receipt" && (S.way || "hand") === "hand";
-    const ticks = ["2026-12-14", "2027-01-01", "2027-01-15", "2027-02-01"].map((d) => `<line class="grid" x1="${x(d)}" x2="${x(d)}" y1="${T}" y2="${h - B}"/><text class="ax" x="${x(d)}" y="${h - 12}" text-anchor="middle">${E.dateShort(d)}</text>`).join("");
+    const ticks = ["2026-12-14", "2027-01-01", "2027-01-15", "2027-02-01"].map((d) => `<line class="grid" x1="${x(d)}" x2="${x(d)}" y1="${T}" y2="${h - B}"/><text class="ax" x="${x(d)}" y="${h - 12}" text-anchor="${d === D.today ? "start" : "middle"}">${E.dateShort(d)}</text>`).join("");
     const yt = [0, 60, 120].map((v) => `<text class="ax" x="${L - 8}" y="${y(v) + 5}" text-anchor="end">${v}</text>`).join("");
-    const endL = (txt, v, cls) => (w < 520 ? "" : `<text class="lab ${cls}" x="${w - R + 8}" y="${y(v) + 5}">${txt}</text>`);
     const words = `Gesendete Baufahrpläne über die Zeit. Ihr Weg: alle ${N} bis ${E.dateShort(p.last)}, ${p.onTime} vor ihrer Frist.${same ? "" : ` Wie heute: alle bis ${E.dateShort(BASE.last)}, ${BASE.onTime} vor ihrer Frist.`} Die gestrichelte Linie zeigt, wie viele bis zu jedem Tag fällig sind.`;
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(words)}">
       ${ticks}${yt}
       <polyline class="due" points="${due}"/>
       ${same ? "" : `<polyline class="rest" points="${line(BASE.rows)}"/>`}
       <polyline class="point" points="${line(p.rows)}"/>
-      ${endL("fällig", N, "muted")}
+      ${w < 520 ? "" : `<text class="lab muted halo" x="${x(lastDue) + 6}" y="${y(N) - 6}">alle fällig, ${E.dateShort(lastDue)}</text>`}
       ${w < 520 ? "" : `<text class="lab pt halo" x="${Math.min(x(p.last) + 8, w - R - 4)}" y="${y(N) + 22}" text-anchor="${x(p.last) + 120 > w - R ? "end" : "start"}">Ihr Weg</text>`}
       ${same || w < 520 ? "" : `<text class="lab muted halo" x="${x("2027-01-11")}" y="${y(sentBy(BASE, "2027-01-11")) + 22}" text-anchor="middle">wie heute</text>`}
     </svg>`;
@@ -217,22 +226,28 @@
     const p = planNow();
     const rows = [["Güterzüge für die Industrie", BASE.leadIndustry, p.leadIndustry], ["Regionalzüge", BASE.leadPassenger, p.leadPassenger], ["Alle Zugfahrten", BASE.lead, p.lead]];
     const narrow = w < 520;
-    const L = narrow ? 12 : 200, R = 40, rowH = narrow ? 58 : 44, T = 30;
+    const L = narrow ? 12 : 200, R = 40, rowH = narrow ? 58 : w > 900 ? 72 : 44, T = 30;
     const h = T + rows.length * rowH + 30;
-    const max = 80;
-    const x = (v) => L + (v / max) * (w - L - R);
+    // A dumbbell needs no zero: the axis spans the days where the dots are.
+    const lo = 30, hi = 80;
+    const x = (v) => L + ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (w - L - R);
     const body = rows.map(([name, a, b], i) => {
       const yy = T + i * rowH + (narrow ? 34 : 22);
       const ly = narrow ? yy - 18 : yy + 5;
-      return `<text class="lab" x="${narrow ? L : L - 14}" y="${ly}" text-anchor="${narrow ? "start" : "end"}">${esc(name)}</text>
+      const head = `<text class="lab" x="${narrow ? L : L - 14}" y="${ly}" text-anchor="${narrow ? "start" : "end"}">${esc(name)}</text>`;
+      // Nothing moved: one dot, one number, no line.
+      if (Math.round(a) === Math.round(b)) return `${head}
+        <rect class="dot-rest" x="${x(a) - 5}" y="${yy - 5}" width="10" height="10"/>
+        <text class="ax" x="${x(a) + 10}" y="${yy + 5}">${Math.round(a)}, unverändert</text>`;
+      return `${head}
         <line class="call" x1="${x(a)}" x2="${x(b)}" y1="${yy}" y2="${yy}"/>
         <rect class="dot-rest" x="${x(a) - 5}" y="${yy - 5}" width="10" height="10"/>
         <rect class="dot" x="${x(b) - 6}" y="${yy - 6}" width="12" height="12"/>
         <text class="ax" x="${x(a) - 10}" y="${yy + 5}" text-anchor="end">${Math.round(a)}</text>
         <text class="lab pt" x="${x(b) + 10}" y="${yy + 5}">${Math.round(b)}</text>`;
     }).join("");
-    const ticks = [0, 20, 40, 60, 80].map((v) => `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${T - 6}" y2="${h - 26}"/><text class="ax" x="${x(v)}" y="${h - 8}" text-anchor="middle">${v}</text>`).join("");
-    const words = `Vorlauf in Tagen zwischen Baufahrplan und erstem Bautag. ${rows.map(([n, a, b]) => `${n}: heute ${Math.round(a)}, Ihr Weg ${Math.round(b)}`).join(". ")}.`;
+    const ticks = [30, 40, 50, 60, 70, 80].map((v) => `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${T - 6}" y2="${h - 26}"/><text class="ax" x="${x(v)}" y="${h - 8}" text-anchor="middle">${v}</text>`).join("");
+    const words = `Vorlauf in Tagen zwischen Baufahrplan und erstem Bautag, Achse von ${lo} bis ${hi}. ${rows.map(([n, a, b]) => `${n}: heute ${Math.round(a)}, Ihr Weg ${Math.round(b)}`).join(". ")}.`;
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(words)}">
       ${ticks}
       <text class="ax" x="${w - R}" y="${T - 14}" text-anchor="end">Tage Vorlauf</text>
@@ -244,7 +259,7 @@
   // ---- the steps ---------------------------------------------------------------------------------------------------
   // Each returns { claim: [before, mark, after], lead, stage, story, bar }.
   const next = (id) => ({ id: "act-next", nav: true, label: `Weiter: ${STEPS[IDS.indexOf(id)].label}`, icon: "arrow-right", primary: true, run: () => { unlock(IDS.indexOf(id)); go(id, true); } });
-  const undo = (k) => (S.released ? [] : [{ id: "act-undo", label: "Rückgängig", icon: "arrow-left", run: () => undoFrom(k) }]);
+  const undo = (k) => (S.released ? [] : [{ id: "act-undo", label: "Rückgängig", run: () => undoFrom(k) }]);
   function unlock(i) { S.reached = Math.max(S.reached, i); }
 
   const VIEWS = {
@@ -255,23 +270,22 @@
       const bars = `<div class="vc-bars" role="img" aria-label="Fristen der ${N} Baufahrpläne: ${dues.map((d) => `bis ${E.dateShort(d)} ${D.trains.filter((t) => E.deadline(D, t) === d).length}`).join(", ")}.">${dues.map((d, i) => {
         const n = D.trains.filter((t) => E.deadline(D, t) === d).length;
         const kind = D.trains.filter((t) => E.deadline(D, t) === d)[0].kind === "spnv" ? "Regionalzüge" : "Güterzüge";
-        return `<div class="vc-bars__row${i === 0 ? " is-point" : ""}"><span class="vc-bars__label">bis ${E.dateShort(d)} <small>${kind}</small></span><span class="vc-bars__track"><span class="vc-bars__bar" data-value="${(n / max) * 100}"></span></span><span class="vc-bars__value">${n}</span></div>`;
+        return `<div class="vc-bars__row${i === 0 ? " is-point" : ""}"><span class="vc-bars__label">bis ${E.dateShort(d)} <small>${kind}${i === 0 ? ", nächste Frist" : ""}</small></span><span class="vc-bars__track"><span class="vc-bars__bar" data-value="${(n / max) * 100}"></span></span><span class="vc-bars__value">${count(n, "", `due:${d}`, `${n} Zugfahrten mit Frist bis ${E.dateShort(d)}`)}</span></div>`;
       }).join("")}</div>`;
-      const lists = `<p class="counts">Listen je Frist: ${dues.map((d) => count(D.trains.filter((t) => E.deadline(D, t) === d).length, "", `due:${d}`).replace("&nbsp;", "") + ` bis ${E.dateShort(d)}`).join(", ")}</p>`;
       const picked = S.order;
       const compare = `<div class="compare">
         <div class="compare-col${picked === "receipt" ? " is-now" : ""}"><p class="compare-h">Nach Eingang, wie heute</p><p class="compare-v">${BASE.onTime} von ${N}</p><p class="compare-n">rechtzeitig, das Team arbeitet von oben nach unten</p></div>
-        <div class="compare-col${picked === "priority" ? " is-now" : ""}"><p class="compare-h">Nach Frist sortiert, von der KI</p><p class="compare-v">${sorted.onTime} von ${N}</p><p class="compare-n">rechtzeitig, mit derselben Arbeit</p></div>
+        <div class="compare-col${picked === "priority" ? " is-now" : ""}"><p class="compare-h">Nach Frist und Wirkung, mit KI</p><p class="compare-v">${sorted.onTime} von ${N}</p><p class="compare-n">rechtzeitig, mit derselben Arbeit</p></div>
       </div>`;
-      const why = ai("Wie die KI sortiert", `<p>Frühe Fristen zuerst, bei gleicher Frist Güter für Chemie, Stahl und Energie, dann Fahrgäste. Was ohnehin zu spät käme, rückt nach hinten. So kommen mehr rechtzeitig an.</p>`);
-      const siteCounts = `<p class="counts">${D.sites.map((s) => `${SITE_WORDS[s.kind][0].toUpperCase() + SITE_WORDS[s.kind].slice(1)} zwischen ${esc(s.from)} und ${esc(s.to)} ab ${E.dateShort(s.start)}: ${count(D.trains.filter((t) => t.route.includes(s.key)).length, runs(2), `site:${s.key}`)}.`).join(" ")}</p>`;
+      const why = ai("Was die KI dabei tut", `<p>Die KI liest aus jeder Bestellung Frist, Ladung und Baustellen und gewichtet sie: Chemie, Stahl und Energie vor Fahrgästen, dann der Rest. Die Reihenfolge rechnet ein bewährtes Verfahren. Frühe Fristen zuerst, was ohnehin zu spät käme, nach hinten.</p>`);
+      const siteCounts = `<p class="counts">Zugfahrten je Baustelle: ${D.sites.map((s) => { const n = D.trains.filter((t) => t.route.includes(s.key)).length; return `${SITE_WORDS[s.kind]} ${count(n, "", `site:${s.key}`, `${n} Zugfahrten, ${SITE_WORDS[s.kind]} zwischen ${s.from} und ${s.to} ab ${E.dateShort(s.start)}`)}`; }).join(", ")}.</p>`;
       return {
-        claim: S.order === "priority" ? ["Nach Frist sortiert kommen ", `${sorted.onTime} statt ${BASE.onTime}`, " rechtzeitig an."]
+        claim: S.order === "priority" ? ["Sortiert schafft das Team ", `${sorted.onTime} statt ${BASE.onTime}`, " rechtzeitig."]
           : S.order === "receipt" ? ["Nach Eingang kommen nur ", `${BASE.onTime} von ${N}`, " rechtzeitig an."]
             : ["", `${N} Zugfahrten`, " warten auf ihren Baufahrplan."],
-        lead: `Ohne Baufahrplan planen Bahnunternehmen weder Personal noch Loks. Laut Deutscher Bahn sind bis Ende Januar erst ${D.press.endJanuary} % fertig (${pressLink}). Synthetischer Fall.`,
-        stage: { title: "Drei Baustellen am Mittelrhein und die Fristen", html: chartHost("chart-map", corridorMap("all")) + siteCounts + bars + lists, source: "Quelle: synthetischer Fall auf echten Bahnhöfen. Baustellen und Züge sind erfunden, die Karte ist nicht maßstäblich." },
-        story: { title: "Zwei Reihenfolgen für denselben Rückstand", html: compare + why, source: `Quelle: Simulation. Fristen 8 Wochen vor dem ersten Bautag für Personenzüge, 5 Wochen für Güterzüge (InfraGO). Zwei Planer mit je 6 h am Tag (Annahme).` },
+        lead: `Jede Zugfahrt braucht für die Bauzeit ein FPE. Ohne diesen Baufahrplan planen Bahnunternehmen weder Personal noch Loks (${pressLink}).`,
+        stage: { title: "Die Fristen und drei Baustellen am Mittelrhein", html: bars + chartHost("chart-map", corridorMap("all")) + siteCounts, source: "Quelle: synthetischer Fall auf echten Bahnhöfen. Baustellen und Züge sind erfunden, die Karte ist nicht maßstäblich." },
+        story: { title: "Zwei Reihenfolgen für denselben Rückstand", html: compare + why, source: `Quelle: Simulation. Fristen 8 Wochen vor dem ersten Bautag für Personenzüge, 5 Wochen für Güterzüge, Vorgabe der Netzgesellschaft. Zwei Planer mit je 6 h am Tag (Annahme).` },
         bar: S.order
           ? { text: S.order === "priority" ? `${sorted.onTime} kommen rechtzeitig, ${N - sorted.onTime} nicht. Als Nächstes schreibt die KI die Entwürfe.` : "So bleibt es wie heute. Als Nächstes schreibt die KI die Entwürfe.", actions: [next("entwerfen"), ...undo(0)] }
           : { text: "Wählen Sie, in welcher Reihenfolge das Team den Rückstand abarbeitet.", actions: [
@@ -287,24 +301,25 @@
       const p = planNow();
       const handPlan = E.plan(D, { order: S.order || "receipt", way: "hand" });
       const aiPlan = E.plan(D, { order: S.order || "receipt", way: "ai" });
+      // The result first: the timetable on its worst day, then each site with its own days.
       const rows = [
-        ["Bahnunternehmen", esc(E.evu(D, EXAMPLE))],
+        ["Fahrplan", `ab ${d.dep}, an spätestens ${d.arr} statt ${EXAMPLE.arr}: höchstens ${d.plus} min mehr, ${E.dateShort(d.peakFrom)} bis ${E.dateShort(d.peakTo)}`],
+        ...d.measures.map((m) => [esc(site(m.site).label), `${esc(m.text)}, ${E.dateShort(m.from)} bis ${E.dateShort(m.to)}, ${m.plus} min mehr`]),
         ["Verkehrstage", `täglich, ${E.dateShort(d.from)} bis ${E.dateShort(d.to, true)}`],
-        ...d.measures.map((m) => [esc(site(m.site).label), `${esc(m.text)}, ${m.plus} min mehr`]),
-        ["Fahrplan", `ab ${d.dep}, an ${d.arr} statt ${EXAMPLE.arr}, ${d.plus} min mehr`]
+        ["Bahnunternehmen", esc(E.evu(D, EXAMPLE))]
       ];
-      const sheet = `<div class="vc-table-wrap"><table class="vc-table vc-table--compact draft"><tbody>${rows.map(([h, v], i) => `<tr${i === rows.length - 1 ? ' class="is-point"' : ""}><th scope="row">${h}</th><td>${v}</td></tr>`).join("")}</tbody></table></div>`;
-      const compare = `<div class="compare">
-        <div class="compare-col${S.way === "hand" ? " is-now" : ""}"><p class="compare-h">Von Hand</p><p class="compare-v">${hoursText(handPlan.total)} h</p><p class="compare-n">${E.num(D.effort.manualBase, 1)} h je Baufahrplan und ${E.num(D.effort.manualPerSite, 1)} h je Baustelle, fertig am ${E.dateShort(handPlan.last, true)}</p></div>
-        <div class="compare-col${S.way === "ai" ? " is-now" : ""}"><p class="compare-h">Entwurf der KI, ein Planer prüft</p><p class="compare-v">${hoursText(aiPlan.total)} h</p><p class="compare-n">15 min je Entwurf, 30 min mehr je Mangel, fertig am ${E.dateShort(aiPlan.last, true)}</p></div>
+      const sheet = `<div class="vc-table-wrap"><table class="vc-table vc-table--compact draft"><tbody>${rows.map(([h, v], i) => `<tr${i === 0 ? ' class="is-point"' : ""}><th scope="row">${h}</th><td>${v}</td></tr>`).join("")}</tbody></table></div>`;
+      const compare = `<div class="compare compare--line">
+        <div class="compare-col${S.way === "hand" ? " is-now" : ""}"><p class="compare-h">Von Hand</p><p class="compare-v">${hoursText(handPlan.total)} h</p><p class="compare-n">fertig am ${E.dateShort(handPlan.last, true)}</p></div>
+        <div class="compare-col${S.way === "ai" ? " is-now" : ""}"><p class="compare-h">Entwurf der KI, ein Planer prüft</p><p class="compare-v">${hoursText(aiPlan.total)} h</p><p class="compare-n">fertig am ${E.dateShort(aiPlan.last, true)}</p></div>
       </div>`;
       return {
         claim: S.way === "ai" ? ["Mit Entwürfen der KI bleiben ", `${hoursText(p.total)} Stunden`, " Arbeit."]
           : S.way === "hand" ? ["Von Hand ist das Team erst am ", E.dateLong(p.last, false), " fertig."]
             : ["Von Hand kostet der Rückstand ", `${hoursText(handPlan.total)} Stunden`, "."],
-        lead: `Seit der neuen Software bekommt jede Zugfahrt ein FPE über alle Baustellen auf ihrem Weg. Von Hand dauert das bei drei Baustellen ${E.num(hand, 1)} h.`,
+        lead: `Mit der neuen Planungssoftware bekommt jede Zugfahrt ein FPE über alle Baustellen auf ihrem Weg. Von Hand dauert das bei drei Baustellen ${E.num(hand, 1)} h.`,
         stage: { title: `Ein Güterzug, drei Baustellen, ein Baufahrplan`, html: chartHost("chart-route", corridorMap("train")) + `<ul class="legend"><li><span class="key key--point" aria-hidden="true"></span>Weg im Baufahrplan</li><li><span class="key key--dash" aria-hidden="true"></span>Regulärer Weg</li><li><span class="key key--rest" aria-hidden="true"></span>Baustelle</li></ul>`, source: "Quelle: synthetischer Fall auf echten Bahnhöfen. Fahrzeiten und Umleitung sind erfunden." },
-        story: { title: "Der Entwurf der KI und die Arbeit dahinter", html: compare + ai(`Entwurf der KI für ${esc(trainName(EXAMPLE))}`, sheet), source: "Quelle: Simulation. Aufwand je Baufahrplan und Prüfzeit sind Annahmen." },
+        story: { title: "Der Entwurf der KI und die Arbeit dahinter", html: compare + ai(`${S.way === "hand" ? "So sähe der Entwurf der KI aus" : "Entwurf der KI"}: ${esc(trainName(EXAMPLE))}`, sheet), source: `Quelle: Simulation. Annahmen: von Hand ${E.num(D.effort.manualBase, 1)} h je Baufahrplan und ${E.num(D.effort.manualPerSite, 1)} h je Baustelle. Mit der KI 15 min Durchsicht je Entwurf, 30 min mehr je Mangel.` },
         bar: S.way
           ? { text: S.way === "ai" ? "Die Entwürfe stehen. Als Nächstes prüft die KI jeden davon." : "Das Team schreibt von Hand weiter. Geprüft wird trotzdem jeder Entwurf.", actions: [next("pruefen"), ...undo(1)] }
           : { text: "Lassen Sie die KI alle Entwürfe schreiben, oder arbeiten Sie von Hand weiter.", actions: [
@@ -318,10 +333,10 @@
       const rules = `<div class="vc-table-wrap"><table class="vc-table vc-table--compact rules"><thead><tr><th scope="col">Regel</th><th scope="col">Was die KI vergleicht</th></tr></thead><tbody>
         <tr><th scope="row">${E.RULES[0].name}</th><td>Laufweg der Zugfahrt mit allen Baustellen der Bauplanung</td></tr>
         <tr><th scope="row">${E.RULES[1].name}</th><td>Zuglänge mit der Länge der Überholgleise auf der Umleitung</td></tr>
-        <tr><th scope="row">${E.RULES[2].name}</th><td>Jede Umleitung mit allen anderen, mindestens ${D.rules.minHeadway} min Abstand</td></tr>
+        <tr><th scope="row">${E.RULES[2].name}</th><td>Jede Umleitung mit allen anderen, mindestens ${D.rules.minHeadway} min Abstand am Ende der Umleitung</td></tr>
         <tr><th scope="row">${E.RULES[3].name}</th><td>Ersatzbusse mit allen Bahnhöfen im gesperrten Abschnitt</td></tr>
         <tr><th scope="row">${E.RULES[4].name}</th><td>Verkehrstage mit der Bauzeit</td></tr>
-        <tr><th scope="row">${E.RULES[5].name}</th><td>Neue Fahrzeit mit der regulären</td></tr>
+        <tr><th scope="row">${E.RULES[5].name}</th><td>Neue Fahrzeit mit der im Regelfahrplan</td></tr>
       </tbody></table></div>`;
       if (!S.checked) {
         return {
@@ -342,7 +357,7 @@
         claim: S.fix === "fix" ? ["Alle ", `${N} Entwürfe`, " halten jetzt jede Regel."]
           : S.fix === "skip" ? ["", `${FLAGGED.size} Baufahrpläne`, " gehen mit Mangel hinaus."]
             : ["Die Prüfung findet ", `${CHECK.findings.length} Mängel`, ` in ${N} Entwürfen.`],
-        lead: "Die Mängel stammen aus den Daten: späte Baustellen, alte Zuglängen, lückenhafte Buspläne. Die KI schlägt je Mangel eine Korrektur vor.",
+        lead: "Die Mängel stammen aus den Daten: zu dichte Zugfolgen, eine nachgemeldete Baustelle, veraltete Zuglängen, lückenhafte Buspläne, falsche Verkehrstage. Die KI schlägt je Mangel eine Korrektur vor.",
         stage: { title: "Mängel je Regel", html: bars + chartHost("chart-merge", mergeStrip(true)), source: "Quelle: Prüfung der Simulation über alle Entwürfe." },
         story: { title: "Jeder Mangel mit der Korrektur der KI", html: sum + list, source: "Quelle: Simulation. Neun Mängel sind mit Absicht in den synthetischen Daten versteckt." },
         bar: S.fix
@@ -362,19 +377,23 @@
         const rows = p.rows.filter((r) => r.train.evu === k);
         return { k, name: D.evus[k], n: rows.length, friday: rows.filter((r) => r.sent <= FRIDAY).length, last: rows.map((r) => r.sent).sort().pop(), late: rows.filter((r) => !r.onTime).length };
       }).filter((e) => e.n).sort((a, b) => b.n - a.n);
-      const table = `<div class="vc-table-wrap"><table class="vc-table vc-table--compact send"><thead><tr><th scope="col">Bahnunternehmen</th><th scope="col" class="vc-num">Baufahrpläne</th><th scope="col" class="vc-num">Bis Freitag</th><th scope="col">Fertig bis</th></tr></thead><tbody>${byEvu.map((e) => `<tr><th scope="row">${esc(e.name)}</th><td class="vc-num">${count(e.n, "", `evu:${e.k}`).replace("&nbsp;", "")}</td><td class="vc-num">${S.released ? e.friday : "0"}</td><td>${E.dateShort(e.last)}${e.late ? `, ${e.late} zu spät` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+      // "Bis Freitag" says something only where not every plan is done by Friday.
+      const allFriday = byEvu.every((e) => e.friday === e.n);
+      const mid = allFriday ? { h: "Rechtzeitig", v: (e) => e.n - e.late } : { h: "Bis Freitag", v: (e) => (S.released ? e.friday : 0) };
+      const table = `<div class="vc-table-wrap"><table class="vc-table vc-table--compact send"><thead><tr><th scope="col">Bahnunternehmen</th><th scope="col" class="vc-num">Baufahrpläne</th><th scope="col" class="vc-num">${mid.h}</th><th scope="col">Fertig bis</th></tr></thead><tbody>${byEvu.map((e) => `<tr><th scope="row">${esc(e.name)}</th><td class="vc-num">${count(e.n, "", `evu:${e.k}`, `${e.n} Baufahrpläne von ${e.name}`)}</td><td class="vc-num">${mid.v(e)}</td><td>${E.dateShort(e.last)}${e.late ? `, ${e.late} zu spät` : ""}</td></tr>`).join("")}</tbody></table></div>`;
       const logList = `<details class="log" open><summary>Protokoll, ${S.log.length} Einträge</summary><ol>${S.log.map((l) => `<li><time>14.12. ${l.time}</time> ${esc(l.who)}: ${esc(l.what)}</li>`).join("")}</ol></details>`;
       const legend = `<ul class="legend"><li><span class="key key--point" aria-hidden="true"></span>Ihr Weg</li>${(S.order || "receipt") === "receipt" && !ai ? "" : '<li><span class="key key--rest" aria-hidden="true"></span>Wie heute</li>'}<li><span class="key key--dash" aria-hidden="true"></span>Fällig</li></ul>`;
       return {
         claim: S.released ? [ai ? "Bis Freitag sind " : "Bis Freitag sind erst ", `${friday} von ${N}`, ai ? " beim Bahnunternehmen." : " angekommen."]
           : ai ? ["Erst Ihre Freigabe schickt ", `${N} Baufahrpläne`, " los."] : ["Von Hand sind bis Freitag nur ", `${friday} von ${N}`, " fertig."],
-        lead: "Die KI sendet nichts allein. Ein Planer gibt frei, und das Protokoll hält fest, wer was freigegeben hat.",
+        lead: ai ? `Die KI sendet nichts allein. Ein Planer sieht jeden Entwurf durch, 15 min je Stück, und gibt frei. Das Protokoll hält fest, wer was freigegeben hat.`
+          : "Ein Planer gibt frei, was fertig ist. Das Protokoll hält fest, wer was freigegeben hat.",
         stage: { title: "Gesendete Baufahrpläne gegen ihre Fristen", html: legend + chartHost("chart-send", deliveryChart), source: `Quelle: Simulation, ${N} Zugfahrten, Arbeitstage ohne Feiertage. Rechtzeitig: ${p.onTime} von ${N}.` },
         story: { title: "Versand an die Bahnunternehmen", html: table + (S.log.length ? logList : ""), source: "Quelle: Simulation. Alle Bahnunternehmen sind erfunden." },
         bar: S.released
           ? { text: "Gesendet und protokolliert. Zum Schluss: was das den Bahnunternehmen bringt.", actions: [next("wirkung")] }
-          : { text: ai ? "Geben Sie die Baufahrpläne frei. Erst dann gehen sie an die Bahnunternehmen." : `Geben Sie frei, was das Team bis Freitag schafft: ${friday} von ${N}.`, actions: [
-              { id: "act-release", label: ai ? `Alle ${N} freigeben` : `${friday} freigeben`, icon: "check", primary: true, run: () => { S.released = true; log("08:25", "Sie", ai ? `Alle ${N} Baufahrpläne freigegeben` : `${friday} Baufahrpläne freigegeben, der Rest folgt von Hand`); unlock(4); } }
+          : { text: ai ? `Geben Sie frei, nach Durchsicht jedes Entwurfs. ${CHECK.findings.length} davon sind korrigiert.` : `Geben Sie frei, was das Team bis Freitag schafft: ${friday} von ${N}.`, actions: [
+              { id: "act-release", label: ai ? `Alle ${N} nach Durchsicht freigeben` : `${friday} freigeben`, icon: "check", primary: true, run: () => { S.released = true; log("08:25", "Sie", ai ? `Freigabe nach Durchsicht je Entwurf, Versand bis ${E.dateShort(p.last)}` : `${friday} Baufahrpläne freigegeben, der Rest folgt von Hand`); unlock(4); } }
             ] }
       };
     },
@@ -383,16 +402,20 @@
       const p = planNow();
       const gain = Math.round(p.lead - BASE.lead);
       const lateBase = BASE.late;
+      const r0 = (v) => Math.round(v);
+      const cmp = (a, b, unit = "") => (r0(a) === r0(b) ? `unverändert ${r0(a)}${unit}` : `${r0(b)} statt ${r0(a)}${unit}`);
+      const better = (a, b) => r0(b) > r0(a);
+      const lateInd = (pl) => pl.rows.filter((r) => E.impact(r.train) === 3 && !r.onTime).length;
       const rows = [
-        ["Planung von Personal und Loks", `Baufahrpläne kommen im Schnitt ${Math.round(p.lead)} statt ${Math.round(BASE.lead)} Tage vor dem ersten Bautag. Dienstpläne mit ihren Fristen werden machbar.`],
-        ["Information der Fahrgäste", `Regionalzüge haben ${Math.round(p.leadPassenger)} statt ${Math.round(BASE.leadPassenger)} Tage Vorlauf. Fahrgäste erfahren es vorher, nicht am Bahnsteig.`],
-        ["Lieferketten der Industrie", `Güterzüge für Chemie, Stahl und Energie haben ${Math.round(p.leadIndustry)} statt ${Math.round(BASE.leadIndustry)} Tage Vorlauf. Zu spät: ${p.rows.filter((r) => E.impact(r.train) === 3 && !r.onTime).length} statt ${BASE.rows.filter((r) => E.impact(r.train) === 3 && !r.onTime).length}.`],
+        ["Planung von Personal und Loks", `Vorlauf vor dem ersten Bautag im Schnitt: ${cmp(BASE.lead, p.lead, " Tage")}. ${better(BASE.lead, p.lead) ? "Dienst- und Umlaufpläne passen wieder in die Fristen der Mitbestimmung." : "Dienstpläne bleiben unsicher."}`],
+        ["Information der Fahrgäste", `Vorlauf der Regionalzüge: ${cmp(BASE.leadPassenger, p.leadPassenger, " Tage")}. ${better(BASE.leadPassenger, p.leadPassenger) ? "Fahrgäste erfahren es vorher, nicht am Bahnsteig." : "Fahrgäste erfahren es so spät wie heute."}`],
+        ["Lieferketten der Industrie", `Vorlauf der Güterzüge für Chemie, Stahl und Energie: ${cmp(BASE.leadIndustry, p.leadIndustry, " Tage")}. Zu spät: ${cmp(lateInd(BASE), lateInd(p))}.`],
         ["Was die KI nicht löst", "Sie schafft keine Kapazität im Netz und repariert keine Bauplanung. Sie macht Unterlagen schneller und sauberer."]
       ];
-      const table = `<div class="vc-table-wrap"><table class="vc-table vc-table--compact effects"><tbody>${rows.map(([h, d], i) => `<tr${i === 0 ? ' class="is-point"' : ""}><th scope="row">${h}</th><td>${d}</td></tr>`).join("")}</tbody></table></div>`;
+      const table = `<div class="vc-table-wrap"><table class="vc-table vc-table--compact effects"><tbody>${rows.map(([h, d], i) => `<tr${i === 0 && gain >= 1 ? ' class="is-point"' : ""}><th scope="row">${h}</th><td>${d}</td></tr>`).join("")}</tbody></table></div>`;
       const skipped = S.fix === "skip" ? `<p class="stage-note">${FLAGGED.size} Baufahrpläne gingen mit Mangel hinaus. Die Bahnunternehmen müssen sie zurückfragen.</p>` : "";
       return {
-        claim: gain >= 2 ? ["Die Bahnunternehmen gewinnen ", `${gain} Tage`, " Vorlauf."] : ["Von Hand bleibt der Vorlauf ", gain === 1 ? "1 Tag länger" : "fast gleich", "."],
+        claim: gain >= 2 ? ["Die Bahnunternehmen gewinnen ", `${gain} Tage`, " Vorlauf."] : gain === 1 ? ["Von Hand wird der Vorlauf nur ", "1 Tag länger", "."] : ["Von Hand bleibt der Vorlauf bei ", `${Math.round(p.lead)} Tagen`, "."],
         lead: `Die Verbände nennen drei Folgen fehlender Baufahrpläne. So verändert der Feinplaner jede davon. Zu spät wie heute: ${lateBase} von ${N}, auf Ihrem Weg: ${p.late}.`,
         stage: { title: "Vorlauf zwischen Baufahrplan und erstem Bautag", html: leadLegend + chartHost("chart-lead", leadChart), source: "Quelle: Simulation. Vorlauf je Zugfahrt, im Schnitt über die Gruppe." },
         story: { title: "Die drei Folgen aus der Pressemitteilung", html: table + skipped, source: `Quelle: ${pressLink}, die drei Problembereiche. Zahlen aus der Simulation.` },
@@ -431,13 +454,21 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.id = a.id;
-      btn.className = `vc-button${a.primary ? " vc-attention" : " vc-button--secondary"}`;
+      // The highlighter ring marks an open decision only; a plain Weiter is a primary button without it.
+      btn.className = `vc-button${a.primary ? (a.nav ? "" : " vc-attention") : " vc-button--secondary"}`;
       if (a.icon) btn.insertAdjacentHTML("afterbegin", icon(a.icon));
       btn.append(a.label);
-      btn.addEventListener("click", () => { a.run(); if (!a.nav) render(true); });
+      btn.addEventListener("click", () => {
+        a.run();
+        if (a.nav) return;
+        render(true);
+        // Tell a screen reader what the decision did: the new claim and what comes next.
+        announce("");
+        requestAnimationFrame(() => announce(`${$("claim").innerText} ${$("move-text").innerText}`));
+      });
       return btn;
     }));
-    if (focusBar) (box.querySelector(".vc-attention") || box.querySelector("button"))?.focus({ preventScroll: true });
+    if (focusBar) (box.querySelector(".vc-attention") || box.querySelector("button:not(.vc-button--secondary)") || box.querySelector("button"))?.focus({ preventScroll: true });
   }
 
   let lastStep = null;
@@ -474,7 +505,8 @@
       b.disabled = i > S.reached;
     }
     drawFigures(moved);
-    if (lastStep !== S.step) announce(`Schritt ${n} von ${STEPS.length}, ${STEPS[k].label}. ${$("claim").innerText}`);
+    // The claim takes the focus on a step change and is read then; the live region names only the step.
+    if (lastStep !== S.step) announce(`Schritt ${n} von ${STEPS.length}, ${STEPS[k].label}`);
     lastStep = S.step;
   }
   function announce(t) { $("announce").textContent = t; }
@@ -505,7 +537,7 @@
     if (k >= 1) { S.order = "priority"; log("08:05", "Sie", "Reihenfolge nach Frist übernommen", 0); }
     if (k >= 2) { S.way = "ai"; log("08:10", "Sie", `KI entwirft alle ${N} Baufahrpläne`, 1); log("08:14", "KI", `${N} Entwürfe geschrieben`, 1); }
     if (k >= 3) { S.checked = true; S.fix = "fix"; log("08:16", "KI", `${N} Entwürfe geprüft, ${CHECK.findings.length} Mängel`, 2); log("08:20", "Sie", `${CHECK.findings.length} Korrekturen der KI übernommen`, 2); }
-    if (k >= 4) { S.released = true; log("08:25", "Sie", `Alle ${N} Baufahrpläne freigegeben`, 3); }
+    if (k >= 4) { S.released = true; log("08:25", "Sie", `Freigabe nach Durchsicht je Entwurf, Versand bis ${E.dateShort(E.plan(D, { order: "priority", way: "ai" }).last)}`, 3); }
     S.reached = Math.max(0, k);
     S.step = k >= 0 ? id : "rueckstand";
   }
@@ -545,7 +577,8 @@
     if (kind === "evu") { list = D.trains.filter((t) => t.evu === value); title = `${D.evus[value]}: ${list.length} ${runs(list.length)}`; }
     const sorted = [...list].sort((a, b) => E.deadline(D, a).localeCompare(E.deadline(D, b)) || trainName(a).localeCompare(trainName(b), "de"));
     $("trains-title").textContent = title;
-    $("trains-body").innerHTML = `<div class="vc-table-wrap"><table class="vc-table vc-table--compact"><thead><tr><th scope="col">Zugfahrt</th><th scope="col">Bahnunternehmen</th><th scope="col">Baustellen</th><th scope="col">Frist</th><th scope="col">Fertig am</th></tr></thead><tbody>${sorted.map((t) => { const r = sent.get(t.key); return `<tr><th scope="row">${esc(trainName(t))}</th><td>${esc(E.evu(D, t))}</td><td>${E.routeSites(D, t).map((s) => `${s.from} bis ${s.to}`).join(", ")}</td><td>${E.dateShort(r.due)}</td><td>${E.dateShort(r.sent)}${r.onTime ? "" : ", zu spät"}</td></tr>`; }).join("")}</tbody></table></div><p class="vc-help">Synthetische Daten. Fertig am: auf dem Weg, den Sie gewählt haben.</p>`;
+    const showEvu = kind !== "evu";
+    $("trains-body").innerHTML = `<div class="vc-table-wrap"><table class="vc-table vc-table--compact"><thead><tr><th scope="col">Zugfahrt</th><th scope="col">Frist</th><th scope="col">Fertig am</th><th scope="col">Baustellen</th>${showEvu ? '<th scope="col">Bahnunternehmen</th>' : ""}</tr></thead><tbody>${sorted.map((t) => { const r = sent.get(t.key); return `<tr><th scope="row">${esc(trainName(t))}</th><td>${E.dateShort(r.due)}</td><td>${E.dateShort(r.sent)}${r.onTime ? "" : ", zu spät"}</td><td>${E.routeSites(D, t).map((s) => `${s.from} bis ${s.to}`).join(", ")}</td>${showEvu ? `<td>${esc(E.evu(D, t))}</td>` : ""}</tr>`; }).join("")}</tbody></table></div><p class="vc-help">Synthetische Daten. Fertig am: auf dem Weg, den Sie gewählt haben.</p>`;
   }
   // After the guide closes on start, the claim takes the focus, so the first Tab goes into the step. Opened
   // from the band, Vici gives the focus back to the band's button, and that stays.

@@ -109,8 +109,18 @@ eq("on time with the AI", E.plan(D, { order: "priority", way: "ai" }).onTime, re
 // ---- the example draft -------------------------------------------------------------------------------------------------
 const ex = E.byPriority(D).find((t) => t.kind === "sgv" && E.impact(t) === 3 && t.route.length === 3 && !flagged.has(t.key));
 const d = E.draft(D, ex);
-const plus = D.rules.plusDetourA + D.rules.plusSingle + D.rules.plusNight;
-eq("the example's extra minutes", d.plus, plus);
+// Recount the worst day by walking every calendar day of the works: only sites in work that day add up.
+const extra = { A: D.rules.plusDetourA, B: D.rules.plusSingle, C: D.rules.plusNight };
+let plus = 0, peakDays = [];
+for (let day = new Date("2027-02-01T12:00:00Z"); day <= new Date("2027-04-30T12:00:00Z"); day.setUTCDate(day.getUTCDate() + 1)) {
+  const iso = day.toISOString().slice(0, 10);
+  const sum = D.sites.filter((s) => ex.route.includes(s.key) && s.start <= iso && iso <= s.end).reduce((a, s) => a + extra[s.key], 0);
+  if (sum > plus) { plus = sum; peakDays = [iso]; } else if (sum === plus && sum > 0) peakDays.push(iso);
+}
+eq("the example's extra minutes on its worst day", d.plus, plus);
+eq("the worst day is not the sum of all three sites", plus < extra.A + extra.B + extra.C, true);
+eq("the worst stretch starts", d.peakFrom, peakDays[0]);
+eq("each measure has its own period", d.measures.every((m) => m.from && m.to && m.from <= m.to), true);
 eq("the example's arrival", d.arr, (() => { const m = (mins(ex.arr) + plus) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; })());
 
 for (const f of fails) console.log(`FAIL  ${f}`);

@@ -42,7 +42,7 @@
         <button type="button" class="vc-button vc-button--secondary vc-button--sm" data-vc-guide-open="guide"><span class="vc-icon vc-icon--info" aria-hidden="true"></span>So funktioniert es</button>
         <span class="vc-tooltip-anchor">
           <button type="button" class="vc-icon-button" data-vc-theme-toggle aria-labelledby="tip-theme"><span class="vc-icon vc-icon--moon vc-when-light" aria-hidden="true"></span><span class="vc-icon vc-icon--sun vc-when-dark" aria-hidden="true"></span></button>
-          <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-theme">Helles oder dunkles Design</span>
+          <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-theme">Dunkles Design</span>
         </span>
       </div>
     </div>
@@ -54,7 +54,7 @@
       <div class="head-text">
         <h1 class="vc-claim" id="claim" tabindex="-1"><mark>120 Zugfahrten</mark> warten auf ihren Baufahrplan.</h1>
         <p id="lead">Ohne Baufahrplan planen Bahnunternehmen weder Personal noch Loks. Eine KI hilft beim Abarbeiten. Synthetische Daten.</p>
-        <p class="relation" id="relation" data-vc-relation>Links, was die Daten zeigen. Rechts, was die KI daraus macht und was Sie entscheiden.</p>
+        <p class="relation" id="relation" data-vc-relation>Sie sind Feinplaner bei der Netzgesellschaft. <span class="relation-sides">Links, was die Daten zeigen. Rechts, was die KI daraus macht und was Sie entscheiden.</span></p>
       </div>
       <div class="vc-figures" role="group" aria-label="Kennzahlen">
         <div class="vc-stat" id="kpi-ontime" data-vc-kpi="Rechtzeitig">
@@ -113,7 +113,7 @@
         <h2 class="vc-dialog__title" id="trains-title">Zugfahrten</h2>
         <button type="button" class="vc-icon-button" data-vc-close aria-label="Schließen"><span class="vc-icon vc-icon--close" aria-hidden="true"></span></button>
       </header>
-      <div class="vc-dialog__body" id="trains-body"></div>
+      <div class="vc-dialog__body" id="trains-body" tabindex="0" role="region" aria-labelledby="trains-title"></div>
     </dialog>
 
     <!-- How it works: Vici's guide. vici.js opens it once per browser tab; ?guide=0 keeps it closed and
@@ -126,7 +126,7 @@
       <div class="vc-guide__chapters">
         <section class="vc-guide__chapter" data-vc-chapter="what" data-vc-nav="Was er macht">
           <h3>Tausende Baufahrpläne fehlen</h3>
-          <p class="vc-guide__lead">Vor jeder Baustelle braucht jede betroffene Zugfahrt ein Feinplanungsergebnis, kurz ihren Baufahrplan. Zum Fahrplanwechsel 2026 fehlen Tausende davon.</p>
+          <p class="vc-guide__lead">Vor jeder Baustelle braucht jede betroffene Zugfahrt ein Feinplanungsergebnis, ihren Baufahrplan für die Bauzeit. Zum Fahrplanwechsel 2026 fehlen Tausende davon.</p>
           <div class="vc-table-wrap"><table class="vc-table vc-table--compact">
             <caption>Was die KI im Feinplaner übernimmt</caption>
             <tbody>
@@ -171,7 +171,7 @@
             <li><strong>Rückstand. Drücken Sie Nach Frist sortieren.</strong> <span class="vc-guide__say">„Gleiche Arbeit, andere Reihenfolge: 89 statt 62 Baufahrpläne kommen rechtzeitig.“</span> <span class="vc-guide__time">1 min</span></li>
             <li><strong>Entwerfen. Drücken Sie Alle 120 entwerfen lassen.</strong> <span class="vc-guide__say">„Die KI schreibt je Zugfahrt einen Baufahrplan. Die Arbeit sinkt von 380 auf 34,5 Stunden.“</span> <span class="vc-guide__time">1 min</span></li>
             <li><strong>Prüfen. Drücken Sie Alle 120 prüfen, dann Korrekturen übernehmen.</strong> <span class="vc-guide__say">„Neun Mängel aus den Daten, gefunden vor dem Versand und nicht erst beim Kunden.“</span> <span class="vc-guide__time">1 min</span></li>
-            <li><strong>Freigeben. Drücken Sie Alle 120 freigeben.</strong> <span class="vc-guide__say">„Ein Mensch gibt frei. Bis Freitag sind alle 120 beim Bahnunternehmen.“</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Freigeben. Drücken Sie Alle 120 nach Durchsicht freigeben.</strong> <span class="vc-guide__say">„Ein Mensch sieht jeden Entwurf durch und gibt frei. Bis Freitag sind alle 120 beim Bahnunternehmen.“</span> <span class="vc-guide__time">1 min</span></li>
             <li><strong>Wirkung. Zeigen Sie auf den Vorlauf.</strong> <span class="vc-guide__say">„Die Bahnunternehmen gewinnen gut drei Wochen, um Personal, Fahrgäste und Kunden zu planen.“</span> <span class="vc-guide__time">1 min</span></li>
           </ol>
         </section>

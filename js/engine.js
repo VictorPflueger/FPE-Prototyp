@@ -177,11 +177,13 @@
       if (m.type === "Umleitung" && s.kind === "closed" && t.loop) m.text = `Umleitung über die linke Rheinstrecke, Überholung in ${t.loop}`;
       return m;
     });
-    const plus = measures.reduce((s, m) => s + m.plus, 0) + (t.shift || 0);
+    for (const m of measures) { const s = siteOf(D, m.site); m.from = s.start; m.to = s.end; }
+    const peak = worst(measures);
+    const plus = peak.plus + (t.shift || 0);
     const first = recorded.map((s) => s.start).sort()[0];
     const last = recorded.map((s) => s.end).sort().pop();
     return {
-      train: t.key, measures, plus,
+      train: t.key, measures, plus, peakFrom: peak.from, peakTo: peak.to,
       dep: addMinutes(t.dep, t.shift || 0), arr: addMinutes(t.arr, plus),
       from: t.periodFrom || first, to: t.periodTo || last,
       loop: t.loop || D.rules.loopStation,
@@ -189,6 +191,22 @@
     };
   }
   const drafts = (D) => D.trains.map((t) => draft(D, t));
+
+  /**
+   * The worst day of a run: sites whose works overlap add up their minutes, sites on different days do not.
+   * Returns the most extra minutes on any one day and the first stretch of days on which that happens.
+   */
+  function worst(measures) {
+    if (!measures.length) return { plus: 0, from: null, to: null };
+    const days = [...new Set(measures.flatMap((m) => [m.from, m.to]))].sort();
+    let best = { plus: -1, from: null, to: null };
+    for (const d of days) {
+      const on = measures.filter((m) => m.from <= d && d <= m.to);
+      const plus = on.reduce((s, m) => s + m.plus, 0);
+      if (plus > best.plus) best = { plus, from: on.map((m) => m.from).sort().pop(), to: on.map((m) => m.to).sort()[0] };
+    }
+    return best;
+  }
 
   /** When a diverted freight train reaches the merge point of the detour around site A. */
   const mergeTime = (D, t, d) => addMinutes(d.dep, t.toMerge);
@@ -198,12 +216,12 @@
    * count per rule (a rule with none shows 0, it was checked).
    */
   const RULES = [
-    { id: "sites", name: "Alle Baustellen auf dem Laufweg drin" },
+    { id: "sites", name: "Alle Baustellen auf dem Laufweg erfasst" },
     { id: "length", name: "Zuglänge passt ins Überholgleis" },
-    { id: "headway", name: "Kein Konflikt mit einer anderen Trasse" },
+    { id: "headway", name: "Mindestzugfolgezeit eingehalten" },
     { id: "stops", name: "Ersatzbusse halten an jedem Bahnhof" },
     { id: "days", name: "Verkehrstage liegen in der Bauzeit" },
-    { id: "runtime", name: "Fahrzeit nicht kürzer als die Mindestfahrzeit" }
+    { id: "runtime", name: "Fahrzeit nicht kürzer als im Regelfahrplan" }
   ];
   function check(D, list) {
     const R = D.rules;
@@ -269,7 +287,12 @@
     // the longer passing loop costs time on top of the detour
     return trains.map((t) => {
       const d = draft(D, t);
-      if (t.loop === D.rules.longLoopStation) { d.plus += D.rules.longLoopPlus; d.arr = addMinutes(t.arr, d.plus); }
+      if (t.loop === D.rules.longLoopStation) {
+        const a = d.measures.find((m) => m.site === "A");
+        if (a) a.plus += D.rules.longLoopPlus;
+        const peak = worst(d.measures);
+        d.plus = peak.plus + (t.shift || 0); d.peakFrom = peak.from; d.peakTo = peak.to; d.arr = addMinutes(t.arr, d.plus);
+      }
       return d;
     });
   }
@@ -287,7 +310,7 @@
     toIso, addDays, dateShort, dateLong, weekdayName, daysBetween, isWorkday, workdays, workdaysUntil,
     num, hours, addMinutes, minutesOf,
     siteOf, routeSites, firstWork, deadline, manualHours, aiHours, impact, byReceipt, byPriority, schedule, plan, curve,
-    edf, measure, draft, drafts, check, corrected, mergeTime, RULES, name, evu, CARGO
+    edf, measure, draft, drafts, worst, check, corrected, mergeTime, RULES, name, evu, CARGO
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Engine = api;
