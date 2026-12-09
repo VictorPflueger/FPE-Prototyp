@@ -79,7 +79,7 @@
   /** Hours with the AI: a planner reviews each draft, and each finding of the check on top. */
   const aiHours = (D, t, findings) => D.effort.aiReview + D.effort.aiPerFinding * findings.filter((f) => f.train === t.key).length;
 
-  /** How much a train matters when two share a deadline: supplies for industry first, then passengers. */
+  /** How much a train matters to the economy: freight for industry 3, passengers 2, the rest 1. Used only to report the industry group in step 5; it never changes the order. */
   function impact(t) {
     if (t.kind === "sgv" && ["Chemie", "Metall", "Energie"].includes(t.cargo)) return 3;
     if (t.kind === "spnv") return 2;
@@ -92,7 +92,7 @@
   /**
    * The AI's order, so that as many FPE as possible reach their deadline (Moore and Hodgson's rule): take the
    * trains by deadline; whenever one would be late, move the one that costs the most hours so far to the end,
-   * the least important first among equals. What moves to the end follows by deadline.
+   * the longest job first among equals. What moves to the end follows by deadline.
    */
   function byPriority(D) {
     const capacity = D.effort.planners * D.effort.hoursPerPlanner;
@@ -232,7 +232,7 @@
       // every site on the route has a measure
       for (const s of routeSites(D, t)) if (!d.measures.some((m) => m.site === s.key)) {
         const m = measure(D, t, s);
-        findings.push({ rule: "sites", train: t.key, what: `Baustelle zwischen ${s.from} und ${s.to} fehlt im Entwurf`, fix: `${m.text} ergänzen, ${m.plus} min mehr`, fixPlus: m.plus, site: s.key });
+        findings.push({ rule: "sites", train: t.key, what: `Baustelle zwischen ${s.from} und ${s.to} fehlt in den Daten der Zugfahrt`, fix: `${m.text} ergänzen, ${m.plus} min mehr`, fixPlus: m.plus, site: s.key });
       }
       // the train fits the passing loop on the detour
       if (d.measures.some((m) => m.site === "A" && m.type === "Umleitung") && d.loop === R.loopStation && t.length > R.loopLength) {

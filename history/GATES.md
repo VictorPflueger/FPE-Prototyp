@@ -62,9 +62,11 @@ Run every check from the repository's root, with a ViciDesign checkout of bc5a0e
   CHECK: node tests/facts.mjs
   EXPECT: FACTS OK
 
-- [ ] G15: every review skill in the project instructions ran on the page (impeccable audit and critique, unslop, accessibility review, UX heuristics, refactoring UI, design audit, Steve Jobs review), and every finding is fixed or answered in history/REVIEW.md
+- [x] G15: every review skill in the project instructions ran on the page (impeccable audit and critique, unslop, accessibility review, UX heuristics, refactoring UI, design audit, Steve Jobs review), and every finding is fixed or answered in history/REVIEW.md
+  EVIDENCE: 2026-12-09, history/REVIEW.md lists each lens, every finding fixed or answered; genjutsu:design-audit is not installed here, its lens applied by hand (stated in REVIEW.md)
 
-- [ ] G16: an independent partner review of the page returns the verdict "ready"
+- [x] G16: an independent partner review of the page returns the verdict "ready"
+  EVIDENCE: 2026-12-09, round 5 of the partner review (all 8 paths at 1280 × 720): READY; rounds 1 to 4 and their fixes in history/REVIEW.md
 
 - [ ] G17: screenshots of every step at 1920 × 1080, 1280 × 720 and 375 px, light and dark, are in history/screenshots (the pull request links them)
   CHECK: node history/shots.mjs --check
