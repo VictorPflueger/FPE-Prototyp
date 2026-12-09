@@ -87,7 +87,8 @@ Run every check from the repository's root, with a ViciDesign checkout of bc5a0e
   EXPECT: SHOTS OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=105d04b4e21b3d2abea0843b2e87cc3cce5279b8ba96289edbfa8cabcfae48ce; exit=0; EXPECT=matched; output-sha256=e4048c209ff2e5a7931523bbbb2c72c1342f2bbcd92d1701980bedde2ba9f257; output-bytes=90; shell=/bin/sh; cwd=/home/user/fpe-prototyp; path=a3f33130818a/16 entries
 
-- [ ] G18: CI is green on the pull request's head commit
+- [x] G18: CI is green on the pull request's head commit
+  EVIDENCE: 2026-12-09, PR #1 head 9ec8830: both check runs "Vici's checks, engine, story, screens, layout, guide, keyboard, words and the idle gate in Chromium" completed success
 
 - [ ] G19: merged by hand to main
 
