@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- The Feinplaner's page icon: Vici 2.0's timetable icon, proposed as the icon of its card on Victor Pflüger's
+       website, on the merlot tile of Vici's own favicon (#250010, its icon in cream #f3ebe7). Drawn larger
+       and bolder than in the band so that it still reads at 16 px. -->
+  <path d="M0 0H120V120H0Z" fill="#250010"/>
+  <g transform="translate(7.2 7.2) scale(4.4)" fill="none" stroke="#f3ebe7" stroke-width="2.4" stroke-linecap="butt" stroke-linejoin="miter">
+    <path d="M3 3.5 H21 V20.5 H3 Z M3 8.5 H21 M6.5 12.5 H9 M11.5 12.5 H17.5 M6.5 16.5 H9 M11.5 16.5 H17.5"/>
+  </g>
+</svg>

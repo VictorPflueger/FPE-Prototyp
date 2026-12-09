@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="de" data-vc-theme-default="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Everything comes from this site, and the page connects nowhere: it is a simulation. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Der Feinplaner zeigt in fünf Schritten, wie eine KI den Rückstand der Baufahrpläne abarbeitet. Sie sortiert nach Frist, entwirft je Zugfahrt einen Baufahrplan und prüft ihn, ein Mensch gibt frei. Eine Simulation mit synthetischen Daten.">
+  <title>Feinplaner · Prototyp für Baufahrpläne</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="vici/dist/vici.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <!-- Vici's theme, before the page is drawn: the visitor's choice, else light, for projectors in lit rooms. -->
+  <script src="vici/dist/vici-theme.js"></script>
+  <script src="vici/dist/vici.js" defer></script>
+  <script src="data/case.js" defer></script>
+  <script src="js/engine.js" defer></script>
+  <script src="js/glossary.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body class="vc-screen" data-step="rueckstand">
+  <a class="vc-skip-link" href="#main">Zum Schritt springen</a>
+
+  <!-- The band: the name with the card's icon, SIMULATION, the five steps, How it works and the theme. -->
+  <header class="vc-header">
+    <div class="vc-header__inner">
+      <span class="vc-header__brand"><span class="vc-icon vc-icon--timetable" aria-hidden="true"></span>Feinplaner</span>
+      <span class="vc-tooltip-anchor">
+        <span class="vc-tag vc-tag--lg" id="mode-tag" tabindex="0" aria-describedby="tip-mode">SIMULATION</span>
+        <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-mode">Eine Simulation mit synthetischen Daten: Baustellen, Züge und Bahnunternehmen sind erfunden, und die Seite ruft keine KI auf.</span>
+      </span>
+      <ol class="vc-stepper" id="steps" aria-label="Der Ablauf">
+        <li class="vc-step vc-step--current" data-step="rueckstand"><button type="button" class="vc-step__button" aria-current="step"><span class="vc-step__marker">1</span><span class="vc-step__label">Rückstand</span></button></li>
+        <li class="vc-step" data-step="entwerfen"><button type="button" class="vc-step__button" disabled><span class="vc-step__marker">2</span><span class="vc-step__label">Entwerfen</span></button></li>
+        <li class="vc-step" data-step="pruefen"><button type="button" class="vc-step__button" disabled><span class="vc-step__marker">3</span><span class="vc-step__label">Prüfen</span></button></li>
+        <li class="vc-step" data-step="freigeben"><button type="button" class="vc-step__button" disabled><span class="vc-step__marker">4</span><span class="vc-step__label">Freigeben</span></button></li>
+        <li class="vc-step" data-step="wirkung"><button type="button" class="vc-step__button" disabled><span class="vc-step__marker">5</span><span class="vc-step__label">Wirkung</span></button></li>
+      </ol>
+      <div class="vc-header__actions">
+        <button type="button" class="vc-button vc-button--secondary vc-button--sm" data-vc-guide-open="guide"><span class="vc-icon vc-icon--info" aria-hidden="true"></span>So funktioniert es</button>
+        <span class="vc-tooltip-anchor">
+          <button type="button" class="vc-icon-button" data-vc-theme-toggle aria-labelledby="tip-theme"><span class="vc-icon vc-icon--moon vc-when-light" aria-hidden="true"></span><span class="vc-icon vc-icon--sun vc-when-dark" aria-hidden="true"></span></button>
+          <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-theme">Dunkles Design</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="vc-screen__main" id="main" tabindex="-1">
+    <!-- The claim of the step on screen, with its figure under the highlighter, and the four key figures. -->
+    <section class="vc-screen__head" aria-label="Dieser Schritt">
+      <div class="head-text">
+        <h1 class="vc-claim" id="claim" tabindex="-1"><mark>120 Zugfahrten</mark> warten auf ihren Baufahrplan.</h1>
+        <p id="lead">Ohne Baufahrplan planen Bahnunternehmen weder Personal noch Loks. Eine KI hilft beim Abarbeiten. Synthetische Daten.</p>
+        <p class="relation" id="relation" data-vc-relation>Sie sind Feinplaner bei der Netzgesellschaft. <span class="relation-sides">Links, was die Daten zeigen. Rechts, was die KI daraus macht und was Sie entscheiden.</span></p>
+      </div>
+      <div class="vc-figures" role="group" aria-label="Kennzahlen">
+        <div class="vc-stat" id="kpi-ontime" data-vc-kpi="Rechtzeitig">
+          <p class="vc-stat__label">Rechtzeitig</p>
+          <p class="vc-stat__value">62<span class="vc-stat__unit">von 120</span></p>
+          <p class="vc-stat__note" id="kpi-ontime-note">Prognose, wie heute</p>
+        </div>
+        <div class="vc-stat" id="kpi-hours" data-vc-kpi="Arbeit im Team">
+          <p class="vc-stat__label">Arbeit im Team</p>
+          <p class="vc-stat__value">380<span class="vc-stat__unit">h</span></p>
+          <p class="vc-stat__note" id="kpi-hours-note">alles von Hand</p>
+        </div>
+        <div class="vc-stat" id="kpi-clean" data-vc-kpi="Geprüft ohne Mangel">
+          <p class="vc-stat__label">Geprüft ohne Mangel</p>
+          <p class="vc-stat__value">0<span class="vc-stat__unit">von 120</span></p>
+          <p class="vc-stat__note" id="kpi-clean-note">noch kein Entwurf</p>
+        </div>
+        <div class="vc-stat" id="kpi-sent" data-vc-kpi="Beim Bahnunternehmen">
+          <p class="vc-stat__label">Beim Bahnunternehmen</p>
+          <p class="vc-stat__value">0<span class="vc-stat__unit">von 120</span></p>
+          <p class="vc-stat__note" id="kpi-sent-note">bis Freitag, 18.12.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two panels per step: left what the data shows, right what the AI does and what the person decides. -->
+    <div class="vc-screen__body" id="body" role="region" aria-label="Abbildungen">
+      <section class="panel" data-vc-panel aria-labelledby="stage-no">
+        <p class="vc-panel-label" id="stage-label">Was die Daten zeigen</p>
+        <figure class="vc-exhibit stage">
+          <figcaption><span class="vc-exhibit__no" id="stage-no">Abbildung 1.1</span><span id="stage-title">Die Strecke mit drei Baustellen</span></figcaption>
+          <div class="stage-body" id="stage-body"><p class="vc-empty">Die Karte lädt.</p></div>
+          <p class="vc-exhibit__source" id="stage-source">Quelle: synthetischer Fall auf echten Bahnhöfen.</p>
+        </figure>
+      </section>
+      <section class="panel" data-vc-panel aria-labelledby="story-no">
+        <p class="vc-panel-label" id="story-label">Was die KI macht</p>
+        <figure class="vc-exhibit story">
+          <figcaption><span class="vc-exhibit__no" id="story-no">Abbildung 1.2</span><span id="story-title">Fristen und zwei Reihenfolgen</span></figcaption>
+          <div class="story-body" id="story-body"><p>Jede Zugfahrt braucht ihren Baufahrplan vor einer festen Frist.</p></div>
+          <p class="vc-exhibit__source" id="story-source">Quelle: Simulation auf synthetischen Daten.</p>
+        </figure>
+      </section>
+    </div>
+
+    <!-- The decision bar: what to do next in words, and the actions. Nothing moves on by itself. -->
+    <div class="vc-turn" role="region" aria-label="Sie sind dran" id="move">
+      <p class="vc-turn__text"><strong class="vc-turn__title" id="move-title">Sie sind dran</strong><span id="move-text">Wählen Sie, in welcher Reihenfolge das Team den Rückstand abarbeitet.</span></p>
+      <div class="move-actions" id="move-actions"></div>
+    </div>
+    <p class="vc-visually-hidden" id="announce" aria-live="polite"></p>
+
+    <!-- The train runs a count stands for: every count of train runs opens this list, filtered to what it counts. -->
+    <dialog class="vc-dialog train-list" id="trains" aria-labelledby="trains-title">
+      <header class="vc-dialog__header">
+        <h2 class="vc-dialog__title" id="trains-title">Zugfahrten</h2>
+        <button type="button" class="vc-icon-button" data-vc-close aria-label="Schließen"><span class="vc-icon vc-icon--close" aria-hidden="true"></span></button>
+      </header>
+      <div class="vc-dialog__body" id="trains-body" tabindex="0" role="region" aria-labelledby="trains-title"></div>
+    </dialog>
+
+    <!-- How it works: Vici's guide. vici.js opens it once per browser tab; ?guide=0 keeps it closed and
+         ?guide=present opens the presenter's script. tests/story.mjs checks its figures against the walk. -->
+    <dialog class="vc-dialog vc-guide" id="guide" aria-labelledby="guide-title" data-vc-guide data-vc-guide-auto data-vc-guide-count="{n} von {total}" data-vc-guide-rail="Kapitel">
+      <header class="vc-dialog__header">
+        <h2 class="vc-dialog__title" id="guide-title">So funktioniert der Prototyp</h2>
+        <button type="button" class="vc-icon-button" data-vc-close aria-label="Schließen"><span class="vc-icon vc-icon--close" aria-hidden="true"></span></button>
+      </header>
+      <div class="vc-guide__chapters">
+        <section class="vc-guide__chapter" data-vc-chapter="what" data-vc-nav="Was er macht">
+          <h3>Tausende Baufahrpläne fehlen</h3>
+          <p class="vc-guide__lead">Vor jeder Baustelle braucht jede betroffene Zugfahrt ein Feinplanungsergebnis, ihren Baufahrplan für die Bauzeit. Zum Fahrplanwechsel 2026 fehlen Tausende davon.</p>
+          <div class="vc-table-wrap"><table class="vc-table vc-table--compact">
+            <caption>Was die KI im Feinplaner übernimmt</caption>
+            <tbody>
+              <tr><th scope="row">Reihenfolge</th><td>Sortiert den Rückstand nach Frist, damit mehr Baufahrpläne rechtzeitig ankommen</td></tr>
+              <tr><th scope="row">Entwurf</th><td>Schreibt je Zugfahrt einen Baufahrplan über alle Baustellen auf ihrem Weg</td></tr>
+              <tr><th scope="row">Prüfung</th><td>Prüft jeden Entwurf gegen sechs Regeln und schlägt eine Korrektur vor</td></tr>
+              <tr><th scope="row">Sie</th><td>Entscheiden über Reihenfolge und Korrekturen und geben jeden Versand frei</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section class="vc-guide__chapter" data-vc-chapter="how" data-vc-nav="So funktioniert es">
+          <h3>Fünf Schritte und vier Kennzahlen</h3>
+          <p class="vc-guide__lead">Jeder Schritt zeigt links die Daten und rechts die Arbeit der KI. Sie entscheiden unten in der Leiste, und Ihre Entscheidungen bewegen die Kennzahlen.</p>
+          <div class="vc-table-wrap"><table class="vc-table vc-table--compact guide-figures">
+            <caption>Kennzahlen</caption>
+            <thead><tr><th scope="col">Kennzahl</th><th scope="col">Was sie misst</th><th scope="col" class="vc-num">In diesem Fall</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Rechtzeitig</th><td>Baufahrpläne, die vor ihrer Frist beim Bahnunternehmen sind. Eine Prognose aus der Arbeit, die das Team schafft.</td><td class="vc-num"><span data-fig="ontime-receipt">62</span>, <span data-fig="ontime-sorted">89</span>, dann <span data-fig="ontime-ai">120</span> von 120</td></tr>
+              <tr><th scope="row">Arbeit im Team</th><td>Stunden der Planer für den ganzen Rückstand, bei 12 h am Arbeitstag</td><td class="vc-num"><span data-fig="hours-hand">380 h</span>, dann <span data-fig="hours-ai">34,5 h</span></td></tr>
+              <tr><th scope="row">Geprüft ohne Mangel</th><td>Entwürfe, die alle sechs Regeln halten</td><td class="vc-num">0, <span data-fig="clean-checked">111</span>, dann 120 von 120</td></tr>
+              <tr><th scope="row">Beim Bahnunternehmen</th><td>Freigegebene Baufahrpläne, die bis Freitag, 18.12., angekommen sind</td><td class="vc-num">0, dann <span data-fig="sent-ai">120</span> von 120</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section class="vc-guide__chapter" data-vc-chapter="real" data-vc-nav="Was echt ist">
+          <h3>Echte Lage, erfundener Fall</h3>
+          <p class="vc-guide__lead">Die Lage, die Fristen und die Zahlen aus den Pressemitteilungen sind echt. Baustellen, Züge, Bahnunternehmen und der Aufwand sind erfunden.</p>
+          <div class="vc-table-wrap"><table class="vc-table vc-table--compact">
+            <caption>Woher alles kommt</caption>
+            <tbody>
+              <tr><th scope="row">Echt</th><td>Bis Ende Januar 62 % der Baufahrpläne, bis Ende Februar 81 % (<a href="https://mofair.de/">Pressemitteilung von Die Güterbahnen und mofair</a>, 9.12.2026). Stand 19.11.: geliefert 94 % im Regionalverkehr, 80 % im Fernverkehr, 33 % im Güterverkehr. Rund 28.000 Baustellen im Jahr, rund 500 Bahnunternehmen (<a href="https://www.deutschebahn.com/de/presse/pressestart_zentrales_uebersicht/DB-InfraGO-fuehrt-neue-Fahrplan-IT-nach-EU-Standard-ein-Verzoegerungen-bei-Uebermittlung-von-Baufahrplaenen-14098344">Deutsche Bahn</a>). Die Fristen 8 Wochen für Personenzüge und 5 Wochen für Güterzüge (<a href="https://www.dbinfrago.com/resource/blob/13960854/c2ef1baa470daf1696f4256eee5f280e/KOMBau-Einfuehrung-zu-GPE-FPE-data.pdf">Einführung der Netzgesellschaft</a>). Die Bahnhöfe am Mittelrhein.</td></tr>
+              <tr><th scope="row">Erfunden</th><td>Drei Baustellen, 120 Zugfahrten, sieben Bahnunternehmen, neun Mängel in den Daten und der Aufwand je Baufahrplan. Die Prognose 62 von 120 im Fall ist kein Bezug auf die 62 Prozent der Verbände.</td></tr>
+              <tr><th scope="row">Simuliert</th><td>Die KI: Reihenfolge, Entwürfe und Prüfung rechnet die Seite selbst aus</td></tr>
+              <tr><th scope="row">Nichts wird gesendet</th><td>Die Seite ruft keine KI auf und verbindet sich mit keinem Server</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section class="vc-guide__chapter" data-vc-chapter="present" data-vc-nav="So präsentieren Sie">
+          <h3>In fünf Minuten zeigen</h3>
+          <p class="vc-guide__lead">Eine Minute je Schritt. Der Knopf in der Leiste, ein Schritt im Band oder die Pfeiltasten führen weiter.</p>
+          <ol class="vc-guide__path">
+            <li><strong>Rückstand. Drücken Sie Nach Frist sortieren.</strong> <span class="vc-guide__say">„Gleiche Arbeit, andere Reihenfolge: 89 statt 62 Baufahrpläne kommen rechtzeitig.“</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Entwerfen. Drücken Sie Alle 120 entwerfen lassen.</strong> <span class="vc-guide__say">„Die KI schreibt je Zugfahrt einen Baufahrplan. Die Arbeit sinkt von 380 auf 34,5 Stunden.“</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Prüfen. Drücken Sie Alle 120 prüfen, dann Korrekturen übernehmen.</strong> <span class="vc-guide__say">„Neun Mängel aus den Daten, gefunden vor dem Versand und nicht erst beim Kunden.“</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Freigeben. Drücken Sie Alle 120 nach Durchsicht freigeben.</strong> <span class="vc-guide__say">„Ein Mensch sieht jeden Entwurf durch und gibt frei. Bis Freitag sind alle 120 beim Bahnunternehmen.“</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Wirkung. Zeigen Sie auf den Vorlauf.</strong> <span class="vc-guide__say">„Die Bahnunternehmen gewinnen gut drei Wochen, um Personal, Fahrgäste und Kunden zu planen.“</span> <span class="vc-guide__time">1 min</span></li>
+          </ol>
+        </section>
+      </div>
+      <footer class="vc-dialog__footer vc-guide__footer">
+        <span class="vc-guide__count"></span>
+        <button type="button" class="vc-button vc-button--ghost" data-vc-guide-back><span class="vc-icon vc-icon--chevron-left" aria-hidden="true"></span>Zurück</button>
+        <button type="button" class="vc-button" data-vc-guide-next data-vc-guide-done="Start">Weiter<span class="vc-icon vc-icon--chevron-right" aria-hidden="true"></span></button>
+      </footer>
+    </dialog>
+  </main>
+
+  <footer class="vc-screen__foot">
+    <p class="vc-byline">
+      <span class="vc-byline__label">Erstellt von</span>
+      <a class="vc-byline__person" href="https://www.linkedin.com/in/victorpflueger" rel="author">
+        <span class="vc-avatar vc-avatar--xs"><img src="vici/assets/brand/portrait-96.jpg" alt="" width="96" height="96"></span>
+        <span class="vc-byline__name">Victor Pflüger</span>
+        <img class="vc-platform-mark" src="vici/assets/marks/linkedin.png" alt="" width="840" height="779">
+        <span class="vc-visually-hidden"> auf LinkedIn</span>
+      </a>
+      <span class="vc-tooltip-anchor">
+        <a class="vc-byline__icon" href="https://victorpflueger.github.io/VIP/index.html" rel="author" aria-label="Website von Victor Pflüger"><span class="vc-icon vc-icon--globe" aria-hidden="true"></span></a>
+        <span class="vc-tooltip" aria-hidden="true">Website</span>
+      </span>
+    </p>
+    <span>Simulation mit synthetischen Daten. Die Seite ruft keine KI auf.</span>
+  </footer>
+
+  <!-- Loading screen: js/app.js removes it once the first step is drawn. -->
+  <div id="boot" class="boot" data-state="loading">
+    <div class="boot-card">
+      <p class="boot-brand"><span class="vc-icon vc-icon--timetable vc-icon--xl" aria-hidden="true"></span>Feinplaner</p>
+      <p class="boot-status" role="status"><span class="vc-spinner" aria-hidden="true"></span><span id="boot-status">Der Rückstand wird gelesen …</span></p>
+      <noscript><p class="boot-detail">Der Feinplaner braucht seine Skripte. Erlauben Sie sie für diese Seite und laden Sie neu.</p></noscript>
+    </div>
+  </div>
+</body>
+</html>
