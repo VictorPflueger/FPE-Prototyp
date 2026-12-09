@@ -275,9 +275,9 @@
       const picked = S.order;
       const compare = `<div class="compare">
         <div class="compare-col${picked === "receipt" ? " is-now" : ""}"><p class="compare-h">Nach Eingang, wie heute</p><p class="compare-v">${BASE.onTime} von ${N}</p><p class="compare-n">rechtzeitig, das Team arbeitet von oben nach unten</p></div>
-        <div class="compare-col${picked === "priority" ? " is-now" : ""}"><p class="compare-h">Nach Frist und Wirkung, mit KI</p><p class="compare-v">${sorted.onTime} von ${N}</p><p class="compare-n">rechtzeitig, mit derselben Arbeit</p></div>
+        <div class="compare-col${picked === "priority" ? " is-now" : ""}"><p class="compare-h">Nach Frist, mit KI</p><p class="compare-v">${sorted.onTime} von ${N}</p><p class="compare-n">rechtzeitig, mit derselben Arbeit</p></div>
       </div>`;
-      const why = ai("Was die KI dabei tut", `<p>Die KI liest aus jeder Bestellung Frist, Ladung und Baustellen und gewichtet sie: Chemie, Stahl und Energie vor Fahrgästen, dann der Rest. Die Reihenfolge rechnet ein bewährtes Verfahren. Frühe Fristen zuerst, was ohnehin zu spät käme, nach hinten.</p>`);
+      const why = ai("Was die KI dabei tut", `<p>Die KI liest aus jeder Bestellung Frist, Laufweg und Baustellen. Die Reihenfolge rechnet ein bewährtes Verfahren: frühe Fristen zuerst, was ohnehin zu spät käme, nach hinten. Kein Bahnunternehmen wird bevorzugt.</p>`);
       const siteCounts = `<p class="counts">Zugfahrten je Baustelle: ${D.sites.map((s) => { const n = D.trains.filter((t) => t.route.includes(s.key)).length; return `${SITE_WORDS[s.kind]} ${count(n, "", `site:${s.key}`, `${n} Zugfahrten, ${SITE_WORDS[s.kind]} zwischen ${s.from} und ${s.to} ab ${E.dateShort(s.start)}`)}`; }).join(", ")}.</p>`;
       return {
         claim: S.order === "priority" ? ["Sortiert schafft das Team ", `${sorted.onTime} statt ${BASE.onTime}`, " rechtzeitig."]
@@ -338,13 +338,15 @@
         <tr><th scope="row">${E.RULES[4].name}</th><td>Verkehrstage mit der Bauzeit</td></tr>
         <tr><th scope="row">${E.RULES[5].name}</th><td>Neue Fahrzeit mit der im Regelfahrplan</td></tr>
       </tbody></table></div>`;
+      const hand = S.way === "hand";
       if (!S.checked) {
         return {
-          claim: ["Vor dem Versand prüft die KI ", `${N} Entwürfe`, "."],
-          lead: "Laut den Verbänden sind selbst pünktliche Baufahrpläne oft nicht nutzbar. Die KI prüft jeden Entwurf, bevor er hinausgeht.",
+          claim: hand ? ["Vor dem Entwurf prüft die KI die Daten von ", `${N} Zugfahrten`, "."] : ["Vor dem Versand prüft die KI ", `${N} Entwürfe`, "."],
+          lead: hand ? "Laut den Verbänden sind selbst pünktliche Baufahrpläne oft nicht nutzbar. Die KI prüft die Daten, bevor das Team von Hand entwirft."
+            : "Laut den Verbänden sind selbst pünktliche Baufahrpläne oft nicht nutzbar. Die KI prüft jeden Entwurf, bevor er hinausgeht.",
           stage: { title: "Umgeleitete Güterzüge am Ende der Umleitung", html: chartHost("chart-merge", mergeStrip(false)), source: "Quelle: Entwürfe der Simulation, ein Tag im Bauzeitraum." },
           story: { title: "Sechs Regeln für jeden Entwurf", html: rules, source: `Quelle: Simulation. Die Regeln stehen für die Prüfung, die heute ein Mensch macht. Kritik an der Qualität: ${pressLink}.` },
-          bar: { text: "Lassen Sie die KI jeden Entwurf gegen sechs Regeln prüfen.", actions: [{ id: "act-check", label: `Alle ${N} prüfen`, icon: "search", primary: true, run: () => { S.checked = true; log("08:16", "KI", `${N} Entwürfe geprüft, ${CHECK.findings.length} Mängel`); } }] }
+          bar: { text: hand ? "Lassen Sie die KI die Daten jeder Zugfahrt gegen sechs Regeln prüfen." : "Lassen Sie die KI jeden Entwurf gegen sechs Regeln prüfen.", actions: [{ id: "act-check", label: `Alle ${N} prüfen`, icon: "search", primary: true, run: () => { S.checked = true; log("08:16", "KI", hand ? `Daten von ${N} Zugfahrten geprüft, ${CHECK.findings.length} Mängel` : `${N} Entwürfe geprüft, ${CHECK.findings.length} Mängel`); } }] }
         };
       }
       const max = Math.max(...CHECK.perRule.map((r) => r.count));
@@ -354,14 +356,14 @@
       const list = `<div class="vc-table-wrap"><table class="vc-table vc-table--compact findings"><thead><tr><th scope="col">Zugfahrt</th><th scope="col">Mangel</th><th scope="col">Korrektur der KI</th></tr></thead><tbody>${CHECK.findings.map((f) => `<tr><th scope="row">${esc(trainName(byKey.get(f.train)))}</th><td>${esc(f.what)}</td><td>${fixed ? icon("check", " vc-icon--xs") + " " : ""}${esc(f.fix)}</td></tr>`).join("")}</tbody></table></div>`;
       const sum = `<p class="counts">${count(FLAGGED.size, runs(FLAGGED.size), "flagged")} mit Mangel, ${count(N - FLAGGED.size, runs(2), "clean")} ohne. Regel sechs findet nichts: geprüft, kein Mangel.${S.fix === "fix" ? ` Nach der Korrektur: ${FIXED.findings.length} Mängel.` : ""}</p>`;
       return {
-        claim: S.fix === "fix" ? ["Alle ", `${N} Entwürfe`, " halten jetzt jede Regel."]
+        claim: S.fix === "fix" ? (hand ? ["Die Daten aller ", `${N} Zugfahrten`, " halten jetzt jede Regel."] : ["Alle ", `${N} Entwürfe`, " halten jetzt jede Regel."])
           : S.fix === "skip" ? ["", `${FLAGGED.size} Baufahrpläne`, " gehen mit Mangel hinaus."]
-            : ["Die Prüfung findet ", `${CHECK.findings.length} Mängel`, ` in ${N} Entwürfen.`],
+            : ["Die Prüfung findet ", `${CHECK.findings.length} Mängel`, hand ? ` in den Daten von ${N} Zugfahrten.` : ` in ${N} Entwürfen.`],
         lead: "Die Mängel stammen aus den Daten: zu dichte Zugfolgen, eine nachgemeldete Baustelle, veraltete Zuglängen, lückenhafte Buspläne, falsche Verkehrstage. Die KI schlägt je Mangel eine Korrektur vor.",
         stage: { title: "Mängel je Regel", html: bars + chartHost("chart-merge", mergeStrip(true)), source: "Quelle: Prüfung der Simulation über alle Entwürfe." },
         story: { title: "Jeder Mangel mit der Korrektur der KI", html: sum + list, source: "Quelle: Simulation. Neun Mängel sind mit Absicht in den synthetischen Daten versteckt." },
         bar: S.fix
-          ? { text: S.fix === "fix" ? "Alle Entwürfe sind sauber. Als Nächstes geben Sie frei." : `${FLAGGED.size} Entwürfe tragen einen Mangel. Als Nächstes geben Sie frei.`, actions: [next("freigeben"), ...undo(2)] }
+          ? { text: S.fix === "fix" ? (hand ? "Die Daten sind sauber. Als Nächstes geben Sie frei, was das Team schafft." : "Alle Entwürfe sind sauber. Als Nächstes geben Sie frei.") : `${FLAGGED.size} Entwürfe tragen einen Mangel. Als Nächstes geben Sie frei.`, actions: [next("freigeben"), ...undo(2)] }
           : { text: `Übernehmen Sie die ${CHECK.findings.length} Korrekturen der KI, oder gehen Sie ohne Korrektur weiter.`, actions: [
               { id: "act-fix", label: "Korrekturen übernehmen", icon: "check", primary: true, run: () => { S.fix = "fix"; log("08:20", "Sie", `${CHECK.findings.length} Korrekturen der KI übernommen`); unlock(3); } },
               { id: "act-skip", label: "Ohne Korrektur weiter", run: () => { S.fix = "skip"; log("08:20", "Sie", "Ohne Korrektur weiter"); unlock(3); } }
@@ -384,7 +386,7 @@
       const logList = `<details class="log" open><summary>Protokoll, ${S.log.length} Einträge</summary><ol>${S.log.map((l) => `<li><time>14.12. ${l.time}</time> ${esc(l.who)}: ${esc(l.what)}</li>`).join("")}</ol></details>`;
       const legend = `<ul class="legend"><li><span class="key key--point" aria-hidden="true"></span>Ihr Weg</li>${(S.order || "receipt") === "receipt" && !ai ? "" : '<li><span class="key key--rest" aria-hidden="true"></span>Wie heute</li>'}<li><span class="key key--dash" aria-hidden="true"></span>Fällig</li></ul>`;
       return {
-        claim: S.released ? [ai ? "Bis Freitag sind " : "Bis Freitag sind erst ", `${friday} von ${N}`, ai ? " beim Bahnunternehmen." : " angekommen."]
+        claim: S.released ? (ai && friday === N ? [`Bis ${E.dateShort(p.last)} sind `, `alle ${N}`, " beim Bahnunternehmen."] : [ai ? "Bis Freitag sind " : "Bis Freitag sind erst ", `${friday} von ${N}`, ai ? " beim Bahnunternehmen." : " angekommen."])
           : ai ? ["Erst Ihre Freigabe schickt ", `${N} Baufahrpläne`, " los."] : ["Von Hand sind bis Freitag nur ", `${friday} von ${N}`, " fertig."],
         lead: ai ? `Die KI sendet nichts allein. Ein Planer sieht jeden Entwurf durch, 15 min je Stück, und gibt frei. Das Protokoll hält fest, wer was freigegeben hat.`
           : "Ein Planer gibt frei, was fertig ist. Das Protokoll hält fest, wer was freigegeben hat.",
@@ -404,10 +406,12 @@
       const lateBase = BASE.late;
       const r0 = (v) => Math.round(v);
       const cmp = (a, b, unit = "") => (r0(a) === r0(b) ? `unverändert ${r0(a)}${unit}` : `${r0(b)} statt ${r0(a)}${unit}`);
-      const better = (a, b) => r0(b) > r0(a);
+      // A benefit is claimed only where every plan arrives in time; a day more with 31 late is no benefit.
+      const better = (a, b) => p.late === 0 && r0(b) > r0(a);
+      const stillLate = p.late ? ` Noch ${p.late} Baufahrpläne kommen zu spät.` : "";
       const lateInd = (pl) => pl.rows.filter((r) => E.impact(r.train) === 3 && !r.onTime).length;
       const rows = [
-        ["Planung von Personal und Loks", `Vorlauf vor dem ersten Bautag im Schnitt: ${cmp(BASE.lead, p.lead, " Tage")}. ${better(BASE.lead, p.lead) ? "Dienst- und Umlaufpläne passen wieder in die Fristen der Mitbestimmung." : "Dienstpläne bleiben unsicher."}`],
+        ["Planung von Personal und Loks", `Vorlauf vor dem ersten Bautag im Schnitt: ${cmp(BASE.lead, p.lead, " Tage")}. ${better(BASE.lead, p.lead) ? "Dienst- und Umlaufpläne passen wieder in die Fristen der Mitbestimmung." : `Dienstpläne bleiben unsicher.${stillLate}`}`],
         ["Information der Fahrgäste", `Vorlauf der Regionalzüge: ${cmp(BASE.leadPassenger, p.leadPassenger, " Tage")}. ${better(BASE.leadPassenger, p.leadPassenger) ? "Fahrgäste erfahren es vorher, nicht am Bahnsteig." : "Fahrgäste erfahren es so spät wie heute."}`],
         ["Lieferketten der Industrie", `Vorlauf der Güterzüge für Chemie, Stahl und Energie: ${cmp(BASE.leadIndustry, p.leadIndustry, " Tage")}. Zu spät: ${cmp(lateInd(BASE), lateInd(p))}.`],
         ["Was die KI nicht löst", "Sie schafft keine Kapazität im Netz und repariert keine Bauplanung. Sie macht Unterlagen schneller und sauberer."]
@@ -416,7 +420,7 @@
       const skipped = S.fix === "skip" ? `<p class="stage-note">${FLAGGED.size} Baufahrpläne gingen mit Mangel hinaus. Die Bahnunternehmen müssen sie zurückfragen.</p>` : "";
       return {
         claim: gain >= 2 ? ["Die Bahnunternehmen gewinnen ", `${gain} Tage`, " Vorlauf."] : gain === 1 ? ["Von Hand wird der Vorlauf nur ", "1 Tag länger", "."] : ["Von Hand bleibt der Vorlauf bei ", `${Math.round(p.lead)} Tagen`, "."],
-        lead: `Die Verbände nennen drei Folgen fehlender Baufahrpläne. So verändert der Feinplaner jede davon. Zu spät wie heute: ${lateBase} von ${N}, auf Ihrem Weg: ${p.late}.`,
+        lead: `Die Verbände nennen drei Folgen fehlender Baufahrpläne. ${p.late === 0 ? "So verändert der Feinplaner jede davon." : p.late === lateBase ? "Auf diesem Weg ändert sich keine davon." : "Auf diesem Weg ändert sich wenig."} Zu spät wie heute: ${lateBase} von ${N}, auf Ihrem Weg: ${p.late}.`,
         stage: { title: "Vorlauf zwischen Baufahrplan und erstem Bautag", html: leadLegend + chartHost("chart-lead", leadChart), source: "Quelle: Simulation. Vorlauf je Zugfahrt, im Schnitt über die Gruppe." },
         story: { title: "Die drei Folgen aus der Pressemitteilung", html: table + skipped, source: `Quelle: ${pressLink}, die drei Problembereiche. Zahlen aus der Simulation.` },
         bar: { text: "Das ist der ganze Ablauf. Beginnen Sie von vorn, um einen anderen Weg zu zeigen.", actions: [{ id: "act-restart", nav: true, label: "Von vorn beginnen", icon: "refresh", primary: true, run: () => restart() }] }

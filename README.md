@@ -7,7 +7,7 @@ Bahnunternehmen weder Personal noch Loks verlässlich planen, Fahrgäste nicht r
 für die Industrie nicht sicher fahren. Der Feinplaner zeigt in fünf Schritten, wie eine KI auf der Seite der
 Netzgesellschaft den Rückstand abarbeitet:
 
-1. **Rückstand.** Die KI sortiert 120 Zugfahrten nach Frist und Wirkung. Mit derselben Arbeit kommen 89 statt 62
+1. **Rückstand.** Die KI sortiert 120 Zugfahrten nach Frist. Mit derselben Arbeit kommen 89 statt 62
    Baufahrpläne rechtzeitig an.
 2. **Entwerfen.** Die KI schreibt je Zugfahrt einen Baufahrplan über alle Baustellen auf ihrem Weg. Die Arbeit des
    Teams sinkt von 380 auf 34,5 Stunden.

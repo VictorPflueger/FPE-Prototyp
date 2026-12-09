@@ -87,8 +87,8 @@
   }
   /** The backlog as it came in: today's order. */
   const byReceipt = (D) => [...D.trains].sort((a, b) => a.received - b.received);
-  /** Deadline first; among equal deadlines, impact, then the train with more construction sites. */
-  const edf = (D) => [...D.trains].sort((a, b) => deadline(D, a).localeCompare(deadline(D, b)) || impact(b) - impact(a) || b.route.length - a.route.length || a.received - b.received);
+  /** Deadline first; among equal deadlines, the train with more construction sites. No railway undertaking and no cargo goes first. */
+  const edf = (D) => [...D.trains].sort((a, b) => deadline(D, a).localeCompare(deadline(D, b)) || b.route.length - a.route.length || a.received - b.received);
   /**
    * The AI's order, so that as many FPE as possible reach their deadline (Moore and Hodgson's rule): take the
    * trains by deadline; whenever one would be late, move the one that costs the most hours so far to the end,
@@ -103,13 +103,13 @@
       kept.push(t);
       used += manualHours(D, t);
       if (used > workdaysUntil(D.today, deadline(D, t), D.holidays) * capacity + 1e-9) {
-        const drop = [...kept].sort((a, b) => manualHours(D, b) - manualHours(D, a) || impact(a) - impact(b) || b.received - a.received)[0];
+        const drop = [...kept].sort((a, b) => manualHours(D, b) - manualHours(D, a) || b.received - a.received)[0];
         kept.splice(kept.indexOf(drop), 1);
         used -= manualHours(D, drop);
         moved.push(drop);
       }
     }
-    const order = (a, b) => deadline(D, a).localeCompare(deadline(D, b)) || impact(b) - impact(a) || a.received - b.received;
+    const order = (a, b) => deadline(D, a).localeCompare(deadline(D, b)) || a.received - b.received;
     return [...kept, ...moved.sort(order)];
   }
 
