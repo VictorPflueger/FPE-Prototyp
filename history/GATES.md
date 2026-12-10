@@ -90,6 +90,8 @@ Run every check from the repository's root, with a ViciDesign checkout of bc5a0e
 - [x] G18: CI is green on the pull request's head commit
   EVIDENCE: 2026-12-09, PR #1 head 9ec8830: both check runs "Vici's checks, engine, story, screens, layout, guide, keyboard, words and the idle gate in Chromium" completed success
 
-- [ ] G19: merged by hand to main
+- [x] G19: merged by hand to main
+  EVIDENCE: 2026-12-09 23:50 UTC, PR #1 merged by hand as 9ece91a after CI green on a8b7fc2
 
-- [ ] G20: GitHub Pages serves 1.0.0 and the live-site workflow walks the simulation there (pending: Victor switches Pages on on 10 December 2026)
+- [x] G20: GitHub Pages serves 1.0.0 and the live-site workflow walks the simulation there (pending: Victor switches Pages on on 10 December 2026)
+  EVIDENCE: 2026-12-10 07:24 UTC, Pages on (Victor); live-site workflow run 48495237164 on 9ece91a: "https://VictorPflueger.github.io/FPE-Prototyp/ serves this commit, and the simulation walks to the effect. LIVE SITE OK"
